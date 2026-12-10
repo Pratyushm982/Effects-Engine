@@ -1,0 +1,400 @@
+{
+ "palettes": [
+  {
+   "id": "bw",
+   "name": "Black & white",
+   "colors": [
+    "#000000",
+    "#ffffff"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "ink_paper",
+   "name": "Ink on paper",
+   "colors": [
+    "#16130f",
+    "#f3ecdf"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "duo_navy_peach",
+   "name": "Navy & peach",
+   "colors": [
+    "#1b2340",
+    "#f6b89a"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "duo_lime_black",
+   "name": "Lime on black",
+   "colors": [
+    "#0b0d08",
+    "#c9f23a"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "duo_led_blue",
+   "name": "LED blue",
+   "colors": [
+    "#020814",
+    "#4fb4ff"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "duo_red_cream",
+   "name": "Red & cream",
+   "colors": [
+    "#c3170d",
+    "#fff4e6"
+   ],
+   "tags": [
+    "duotone"
+   ]
+  },
+  {
+   "id": "riso_pink_blue",
+   "name": "Riso pink & blue",
+   "colors": [
+    "#f7f1e8",
+    "#ff4fa3",
+    "#2a5bd7",
+    "#1b1b2a"
+   ],
+   "tags": [
+    "print"
+   ]
+  },
+  {
+   "id": "print_cmyk5",
+   "name": "Process inks",
+   "colors": [
+    "#ffffff",
+    "#00a6e2",
+    "#e5137f",
+    "#ffe600",
+    "#111111"
+   ],
+   "tags": [
+    "print"
+   ]
+  },
+  {
+   "id": "gray4",
+   "name": "Gray 4",
+   "colors": [
+    "#000000",
+    "#555555",
+    "#aaaaaa",
+    "#ffffff"
+   ],
+   "tags": [
+    "gray"
+   ]
+  },
+  {
+   "id": "gray8",
+   "name": "Gray 8",
+   "colors": [
+    "#000000",
+    "#242424",
+    "#494949",
+    "#6d6d6d",
+    "#929292",
+    "#b6b6b6",
+    "#dbdbdb",
+    "#ffffff"
+   ],
+   "tags": [
+    "gray"
+   ]
+  },
+  {
+   "id": "handheld_green",
+   "name": "Handheld green",
+   "colors": [
+    "#0e1f10",
+    "#33532a",
+    "#7d9a44",
+    "#c6d69a"
+   ],
+   "tags": [
+    "retro"
+   ]
+  },
+  {
+   "id": "amber_crt",
+   "name": "Amber monitor",
+   "colors": [
+    "#0d0700",
+    "#4a2600",
+    "#b36b00",
+    "#ffb12a"
+   ],
+   "tags": [
+    "retro"
+   ]
+  },
+  {
+   "id": "rgb_cube8",
+   "name": "RGB cube 8",
+   "colors": [
+    "#000000",
+    "#ff0000",
+    "#00ff00",
+    "#0000ff",
+    "#00ffff",
+    "#ff00ff",
+    "#ffff00",
+    "#ffffff"
+   ],
+   "tags": [
+    "retro"
+   ]
+  },
+  {
+   "id": "retro8_warm",
+   "name": "Warm retro 8",
+   "colors": [
+    "#1a1423",
+    "#3d2c4e",
+    "#8a3c5f",
+    "#d0545a",
+    "#f08c4b",
+    "#f6c96e",
+    "#a8c686",
+    "#f4eedc"
+   ],
+   "tags": [
+    "retro"
+   ]
+  },
+  {
+   "id": "retro16",
+   "name": "Home computer 16",
+   "colors": [
+    "#000000",
+    "#1d2b53",
+    "#7e2553",
+    "#008751",
+    "#ab5236",
+    "#5f574f",
+    "#c2c3c7",
+    "#fff1e8",
+    "#ff004d",
+    "#ffa300",
+    "#ffec27",
+    "#00e436",
+    "#29adff",
+    "#83769c",
+    "#ff77a8",
+    "#ffccaa"
+   ],
+   "tags": [
+    "retro"
+   ]
+  },
+  {
+   "id": "pink_moss4",
+   "name": "Pink & moss",
+   "colors": [
+    "#1d2340",
+    "#2f5d4a",
+    "#d6394f",
+    "#f2a7c3"
+   ],
+   "tags": [
+    "moody"
+   ]
+  },
+  {
+   "id": "ember5",
+   "name": "Ember",
+   "colors": [
+    "#120607",
+    "#5a0d12",
+    "#c2261b",
+    "#ff8a3d",
+    "#ffe3b0"
+   ],
+   "tags": [
+    "moody"
+   ]
+  },
+  {
+   "id": "midnight_gold5",
+   "name": "Midnight gold",
+   "colors": [
+    "#05070f",
+    "#1b2240",
+    "#6c5c3b",
+    "#d8b25a",
+    "#fff2c4"
+   ],
+   "tags": [
+    "moody"
+   ]
+  },
+  {
+   "id": "deep_sea5",
+   "name": "Deep sea",
+   "colors": [
+    "#020b14",
+    "#06345c",
+    "#0d7d8c",
+    "#7ad3c4",
+    "#e8fbf5"
+   ],
+   "tags": [
+    "moody"
+   ]
+  },
+  {
+   "id": "forest5",
+   "name": "Forest",
+   "colors": [
+    "#0d1a12",
+    "#24452f",
+    "#5f8a5a",
+    "#b9cf9a",
+    "#f2f4e6"
+   ],
+   "tags": [
+    "moody"
+   ]
+  },
+  {
+   "id": "neon6",
+   "name": "Neon night",
+   "colors": [
+    "#0a0612",
+    "#3a0ca3",
+    "#7209b7",
+    "#f72585",
+    "#4cc9f0",
+    "#f5f3ff"
+   ],
+   "tags": [
+    "vivid"
+   ]
+  },
+  {
+   "id": "vapor6",
+   "name": "Vapor",
+   "colors": [
+    "#1b1038",
+    "#5b3cc4",
+    "#37c6ff",
+    "#ff71ce",
+    "#fffb96",
+    "#ffffff"
+   ],
+   "tags": [
+    "vivid"
+   ]
+  },
+  {
+   "id": "sunset6",
+   "name": "Sunset",
+   "colors": [
+    "#1a0b2e",
+    "#6b1d5c",
+    "#e0446a",
+    "#f7a05b",
+    "#fde7a1",
+    "#fff8ec"
+   ],
+   "tags": [
+    "vivid"
+   ]
+  },
+  {
+   "id": "candy6",
+   "name": "Candy",
+   "colors": [
+    "#2d0f3f",
+    "#8b2fc9",
+    "#ff6fae",
+    "#ffd36e",
+    "#7ee0d0",
+    "#fff8e0"
+   ],
+   "tags": [
+    "vivid"
+   ]
+  },
+  {
+   "id": "pastel8",
+   "name": "Pastel",
+   "colors": [
+    "#3b3355",
+    "#7a6c9c",
+    "#f2a7c3",
+    "#f9d5a7",
+    "#fdf3c4",
+    "#b8e3c9",
+    "#a7d3f2",
+    "#fffaf5"
+   ],
+   "tags": [
+    "soft"
+   ]
+  },
+  {
+   "id": "sepia5",
+   "name": "Sepia",
+   "colors": [
+    "#1e140c",
+    "#5c4126",
+    "#a3825a",
+    "#dcc7a1",
+    "#fbf5e6"
+   ],
+   "tags": [
+    "soft"
+   ]
+  },
+  {
+   "id": "rose5",
+   "name": "Rose gold",
+   "colors": [
+    "#2a1418",
+    "#7a3b44",
+    "#c97a7e",
+    "#ecc0a9",
+    "#fff4ec"
+   ],
+   "tags": [
+    "soft"
+   ]
+  },
+  {
+   "id": "steel5",
+   "name": "Cold steel",
+   "colors": [
+    "#0d1116",
+    "#2e3a46",
+    "#6b7b8a",
+    "#b6c2cc",
+    "#f0f4f7"
+   ],
+   "tags": [
+    "soft"
+   ]
+  }
+ ]
+}

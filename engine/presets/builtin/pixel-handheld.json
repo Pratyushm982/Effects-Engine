@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "name": "Handheld Camera",
+ "category": "Pixel",
+ "tags": [
+  "retro",
+  "green"
+ ],
+ "description": "Four greens at a low resolution, like an old handheld game camera.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "n0",
+    "effect": "dither.handheld",
+    "params": {
+     "color_mode": "color",
+     "palette": "handheld_green",
+     "colors": [
+      "#0e1f10",
+      "#33532a",
+      "#7d9a44",
+      "#c6d69a"
+     ],
+     "match": "brightness"
+    }
+   }
+  ]
+ }
+}

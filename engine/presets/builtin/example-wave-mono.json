@@ -1,0 +1,37 @@
+{
+ "schema": 1,
+ "name": "Wave Scanlines Mono",
+ "category": "Examples",
+ "tags": [
+  "lines",
+  "mono"
+ ],
+ "description": "1-bit wavy scanlines.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.wave_lines",
+    "params": {
+     "direction": "horizontal",
+     "style": "mix",
+     "spacing": 6,
+     "waves": 30,
+     "height": 35,
+     "darkness": 60,
+     "bands": 2,
+     "grain": 100
+    }
+   }
+  ]
+ }
+}

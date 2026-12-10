@@ -1,0 +1,47 @@
+{
+ "schema": 1,
+ "name": "Amber Terminal",
+ "category": "Screen",
+ "tags": [
+  "crt",
+  "mono"
+ ],
+ "description": "Atkinson dither in amber on a curved CRT.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.atkinson",
+    "params": {
+     "scale": 2,
+     "color_mode": "color",
+     "palette": "amber_crt",
+     "colors": [
+      "#0d0700",
+      "#4a2600",
+      "#b36b00",
+      "#ffb12a"
+     ],
+     "match": "brightness"
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "signal.crt",
+    "params": {
+     "curvature": 25,
+     "bloom": 50
+    }
+   }
+  ]
+ }
+}

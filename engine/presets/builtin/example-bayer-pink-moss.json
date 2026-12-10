@@ -1,0 +1,42 @@
+{
+ "schema": 1,
+ "name": "Bayer Pink Moss",
+ "category": "Examples",
+ "tags": [
+  "bayer",
+  "palette",
+  "pixel"
+ ],
+ "description": "Chunky Bayer pixels in pink, moss, red and navy, matched by brightness.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.15,
+     "saturation": 0.1
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.bayer",
+    "params": {
+     "matrix": "4",
+     "scale": 3,
+     "color_mode": "color",
+     "palette": "pink_moss4",
+     "colors": [
+      "#1d2340",
+      "#2f5d4a",
+      "#d6394f",
+      "#f2a7c3"
+     ],
+     "match": "brightness"
+    }
+   }
+  ]
+ }
+}

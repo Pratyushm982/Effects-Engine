@@ -1,0 +1,58 @@
+FFmpeg in Effects Engine
+========================
+
+Effects Engine uses the FFmpeg program to read and write video. The program
+is shipped unmodified as a separate executable:
+
+    _internal\imageio_ffmpeg\binaries\ffmpeg-win-x86_64-v9.0.2.exe
+
+It comes from the imageio-ffmpeg 0.8.2 Python package (BSD-2-Clause), which
+bundles the "essentials" Windows build of FFmpeg 9.0.2 made by gyan.dev. That
+build is configured with --enable-gpl --enable-version3 and includes GPL
+libraries (among them x264 and x265), so the program as a whole is licensed
+under the GNU General Public License, version 3 (see GPL-3.0.txt in this
+folder).
+
+Effects Engine runs the program as a separate process and exchanges image
+data with it through pipes; it does not link to FFmpeg. Effects Engine's own
+code is not covered by the GPL.
+
+Source code
+-----------
+FFmpeg 9.0.2 source:      https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz
+                          (a copy is attached to each Effects Engine release
+                          that ships this program, next to the download)
+The build as published:   https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-9.0.2-essentials_build.7z
+                          (its README lists the versions of the external
+                          libraries below)
+Build scripts:            https://www.gyan.dev/ffmpeg/builds/
+imageio-ffmpeg source:    https://github.com/imageio/imageio-ffmpeg
+
+The program reports this configuration (ffmpeg -buildconf):
+
+  --enable-gpl --enable-version3 --enable-static --disable-w32threads
+  --disable-autodetect --enable-cairo --enable-fontconfig --enable-iconv
+  --enable-gnutls --enable-libxml2 --enable-gmp --enable-bzlib --enable-lzma
+  --enable-zlib --enable-libsrt --enable-libssh --enable-libzmq
+  --enable-avisynth --enable-sdl2 --enable-libwebp --enable-libx264
+  --enable-libx265 --enable-libxvid --enable-libaom --enable-libopenjpeg
+  --enable-libvpx --enable-mediafoundation --enable-libass
+  --enable-libfreetype --enable-libfribidi --enable-libharfbuzz
+  --enable-libvidstab --enable-libvmaf --enable-libzimg --enable-amf
+  --enable-cuda-llvm --enable-cuvid --enable-dxva2 --enable-d3d11va
+  --enable-d3d12va --enable-ffnvcodec --enable-libvpl --enable-nvdec
+  --enable-nvenc --enable-vaapi --enable-openal --enable-libgme
+  --enable-libopenmpt --enable-libopencore-amrwb --enable-libmp3lame
+  --enable-libtheora --enable-libvo-amrwbenc --enable-libgsm
+  --enable-libopencore-amrnb --enable-libopus --enable-libspeex
+  --enable-libvorbis --enable-librubberband
+
+Each external library named above is published by its own project under its
+own licence; their sources are available from those projects.
+
+FFmpeg is a trademark of Fabrice Bellard, originator of the FFmpeg project.
+
+Using another ffmpeg
+--------------------
+Set the environment variable IMAGEIO_FFMPEG_EXE to the full path of another
+ffmpeg.exe before starting Effects Engine to use that program instead.

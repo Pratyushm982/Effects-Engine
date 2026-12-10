@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "name": "Engraving",
+ "category": "Lines",
+ "tags": [
+  "hatch",
+  "ink"
+ ],
+ "description": "Crosshatching in dark ink on cream paper.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.25
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.crosshatch",
+    "params": {
+     "spacing": 5,
+     "dark": "#1b1712",
+     "light": "#f4ecd8"
+    }
+   }
+  ]
+ }
+}

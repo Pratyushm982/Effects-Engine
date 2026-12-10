@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Green Terminal",
+ "category": "Text",
+ "tags": [
+  "ascii",
+  "glow"
+ ],
+ "description": "Green characters on black with a soft glow.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.ascii",
+    "params": {
+     "dark": "#020a03",
+     "light": "#5cff7a"
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "light.glow",
+    "params": {
+     "threshold": 30,
+     "radius": 12,
+     "intensity": 0.8
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,39 @@
+{
+ "schema": 1,
+ "name": "CMYK Print",
+ "category": "Print",
+ "tags": [
+  "halftone",
+  "cmyk"
+ ],
+ "description": "Four-ink process halftone.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.1,
+     "saturation": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.halftone",
+    "params": {
+     "mode": "am",
+     "shape": "round",
+     "frequency": 160,
+     "softness": 18,
+     "color_mode": "color",
+     "channels": "cmyk",
+     "gcr": 70,
+     "inks": "process",
+     "influence": 0
+    }
+   }
+  ]
+ }
+}

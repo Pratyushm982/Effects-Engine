@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.2}},
+    {"id": "n2", "effect": "dither.wave_lines",
+     "params": {"direction": "horizontal", "style": "mix", "spacing": 6, "waves": 30, "height": 35,
+                "darkness": 60, "bands": 2, "grain": 100}}
+  ]
+}

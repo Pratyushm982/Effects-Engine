@@ -1,0 +1,45 @@
+{
+ "schema": 1,
+ "name": "Sunset Film",
+ "category": "Color",
+ "tags": [
+  "gradient",
+  "grain"
+ ],
+ "description": "Sunset gradient map with film grain and a vignette.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.1
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "color.gradient_map",
+    "params": {
+     "gradient": "sunset_strip"
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "texture.grain",
+    "params": {
+     "strength": 25,
+     "size": 1.5
+    }
+   },
+   {
+    "id": "n3",
+    "effect": "light.vignette",
+    "params": {
+     "amount": 40
+    }
+   }
+  ]
+ }
+}

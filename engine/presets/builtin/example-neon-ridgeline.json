@@ -1,0 +1,106 @@
+{
+ "schema": 1,
+ "name": "Neon Ridgeline",
+ "category": "Examples",
+ "tags": [
+  "neon",
+  "lines",
+  "glow"
+ ],
+ "description": "Glowing ridgelines in orange, pink and blue on black, with an RGB split.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.ridgeline",
+    "params": {
+     "direction": "horizontal",
+     "background": "dark",
+     "spacing": 10,
+     "height": 45,
+     "weight": 2,
+     "smoothing": 3,
+     "color_mode": "color",
+     "source": "gradient",
+     "gradient": "neon_bloom",
+     "count": 8
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "color.gradient_map",
+    "params": {
+     "gradient": "custom",
+     "stops": [
+      [
+       0.0,
+       "#000000"
+      ],
+      [
+       0.16,
+       "#000000"
+      ],
+      [
+       0.34,
+       "#ff6a1a"
+      ],
+      [
+       0.58,
+       "#ff2d95"
+      ],
+      [
+       0.82,
+       "#6f86ff"
+      ],
+      [
+       1.0,
+       "#e8ecff"
+      ]
+     ]
+    }
+   },
+   {
+    "id": "n3",
+    "effect": "color.chromatic_aberration",
+    "params": {
+     "mode": "linear",
+     "split": "red_blue",
+     "offset": 4,
+     "angle": 0
+    }
+   },
+   {
+    "id": "n4",
+    "effect": "light.glow",
+    "params": {
+     "mode": "bloom",
+     "threshold": 15,
+     "softness": 30,
+     "radius": 24,
+     "spread": 45,
+     "intensity": 2.4,
+     "saturation": 150,
+     "blend": "screen"
+    }
+   },
+   {
+    "id": "n5",
+    "effect": "texture.grain",
+    "params": {
+     "mode": "gaussian",
+     "strength": 10,
+     "size": 1.5
+    }
+   }
+  ]
+ }
+}

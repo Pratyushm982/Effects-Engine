@@ -1,0 +1,76 @@
+{
+ "schema": 1,
+ "seed": 1,
+ "stack": [
+  {
+   "id": "n1",
+   "effect": "tone.adjust",
+   "params": {
+    "contrast": 0.25
+   }
+  },
+  {
+   "id": "n2",
+   "effect": "dither.dot_grid",
+   "params": {
+    "mode": "size",
+    "background": "dark",
+    "cell": 9,
+    "dot_size": 85,
+    "softness": 20
+   }
+  },
+  {
+   "id": "n3",
+   "effect": "color.gradient_map",
+   "params": {
+    "gradient": "custom",
+    "stops": [
+     [
+      0.0,
+      "#000000"
+     ],
+     [
+      0.35,
+      "#0a2a8f"
+     ],
+     [
+      0.7,
+      "#2f7bff"
+     ],
+     [
+      1.0,
+      "#a9d4ff"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "n4",
+   "effect": "light.glow",
+   "params": {
+    "mode": "bloom",
+    "threshold": 35,
+    "softness": 40,
+    "radius": 36,
+    "spread": 70,
+    "intensity": 0.9,
+    "rays": 40,
+    "ray_length": 45,
+    "center_x": 60,
+    "center_y": 35,
+    "tint": "color",
+    "color": "#3f8cff"
+   }
+  },
+  {
+   "id": "n5",
+   "effect": "light.vignette",
+   "params": {
+    "amount": 35,
+    "size": 60,
+    "softness": 70
+   }
+  }
+ ]
+}

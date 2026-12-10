@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.15}},
+    {"id": "n2", "effect": "dither.bayer",
+     "params": {"matrix": "8", "scale": 2, "color_mode": "color", "source": "palette",
+                "palette": "retro16"}}
+  ]
+}

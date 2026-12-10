@@ -1,0 +1,550 @@
+"""Main window in the reference layout (PLAN.md §2, D10): canvas on the left
+with a floating zoom toolbar and a bottom bar, a fixed-width sidebar on the
+right. Our own colors, wording and code."""
+from __future__ import annotations
+
+import logging
+import sys
+import time
+from pathlib import Path
+
+from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, Qt, QTimer
+from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDialog, QFileDialog,
+                               QHBoxLayout, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
+                               QTextEdit, QVBoxLayout, QWidget)
+
+import engine
+
+from .bottom_bar import BottomBar
+from .canvas import Canvas, from_qimage, to_qimage
+from .canvas_toolbar import CanvasToolbar
+from .export_dialog import (ExportDialog, ExportOptionsDialog, ExportWorker,
+                            choose_export_path)
+from .playback import Playback
+from .render_worker import PreviewRenderer, draft_scale, preview_scale
+from .sidebar import Sidebar
+from .stack_model import StackModel
+
+_log = logging.getLogger("effects_engine")
+APP_NAME = "Effects Engine (E²)"
+LARGE_PIXELS = 50_000_000      # above this, offer to downscale a new image
+MEMORY_HINT = ("The computer ran out of memory. Try a smaller image (or downscale it when "
+               "asked), a smaller upscale, or close other programs.")
+OPEN_FILTER = ("Images, GIFs and videos (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif "
+               "*.mp4 *.mov *.m4v *.webm *.mkv *.avi);;"
+               "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif);;"
+               "Videos (*.mp4 *.mov *.m4v *.webm *.mkv *.avi);;All files (*)")
+STACK_FILTER = "Effects Engine stack (*.json);;All files (*)"
+THUMB_EDGE = 160          # long edge of the thumbnail used for color previews
+_TEXT_INPUTS = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, headless: bool = False):
+        super().__init__()
+        self.headless = headless          # errors go to stderr instead of dialogs
+        self.large_image_choice = "keep"  # headless answer to the large-image question
+        self.setWindowTitle(APP_NAME)
+        self.resize(1360, 860)
+        self.setAcceptDrops(True)
+
+        self.source = None                # full-res uint8 RGB(A)
+        self.source_name = None
+        self.source_path: Path | None = None
+        self.preview = None
+        self.last_error = None
+        self.last_export = None
+        self._export_worker = None
+
+        self.model = StackModel()
+        self.renderer = PreviewRenderer(self)
+        self._refine = QTimer(self)          # full preview once a drag ends
+        self._refine.setInterval(60)
+        self._refine.timeout.connect(self._check_refine)
+        self.renderer.ready.connect(self._on_preview)
+        self.renderer.error.connect(lambda m: self.show_error("Render failed", m))
+        self.model.changed.connect(lambda _structural: self.schedule_render())
+
+        central = QWidget()
+        root = QHBoxLayout(central)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        left = QVBoxLayout()
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(0)
+        self.canvas = Canvas()
+        self.toolbar = CanvasToolbar(self.canvas)
+        left.addWidget(self.canvas, 1)
+        self.bottom_bar = BottomBar()
+        self.bottom_bar.open_clicked.connect(self.open_dialog)
+        self.bottom_bar.remove_clicked.connect(self.remove_image)
+        self.bottom_bar.save_clicked.connect(lambda: self.export())
+        self.bottom_bar.copy_clicked.connect(lambda: self.copy_result())
+        self.bottom_bar.options_clicked.connect(lambda: self.show_export_options())
+        self.export_options = engine.ExportOptions()
+        self.bottom_bar.format.currentIndexChanged.connect(
+            lambda _i: setattr(self.export_options, "format", self.bottom_bar.export_format()))
+        self.last_copy = None
+        self.playback = Playback(self)
+        self.bottom_bar.animate_toggled.connect(self.playback.set_enabled)
+        left.addWidget(self.playback.bar)
+        left.addWidget(self.bottom_bar)
+        root.addLayout(left, 1)
+        self.sidebar = Sidebar(self.model)
+        root.addWidget(self.sidebar)
+        self.setCentralWidget(central)
+        self.statusBar().showMessage("Open an image to start.")
+        self.stack_path: Path | None = None
+        self._full_screen = False
+        self._actions()
+        self.model.changed.connect(lambda _s: self._update_undo())
+        self._update_undo()
+        QApplication.instance().installEventFilter(self)
+
+    # -- actions and shortcuts ------------------------------------------------
+    def _actions(self):
+        def act(text, shortcut, slot, menu=True):
+            a = QAction(text, self)
+            if shortcut:
+                a.setShortcut(QKeySequence(shortcut))
+            a.triggered.connect(slot)
+            self.addAction(a)
+            if menu:
+                self.sidebar.menu.addAction(a)
+            return a
+
+        act("Open image or video…", "Ctrl+O", self.open_dialog)
+        act("Open image sequence…", None, self.open_sequence_dialog)
+        act("Paste image", "Ctrl+V", self.paste)
+        act("Export image…", "Ctrl+S", lambda: self.export())
+        act("Copy result", "Ctrl+Shift+C", lambda: self.copy_result())
+        act("Export options…", None, lambda: self.show_export_options())
+        act("Batch export…", "Ctrl+B", lambda: self.show_batch())
+        act("Export animated GIF…", None, lambda: self.playback.export(kind="gif"))
+        act("Export video (MP4)…", None, lambda: self.playback.export(kind="video"))
+        self.sidebar.menu.addSeparator()
+        self.undo_action = act("Undo", "Ctrl+Z", self.model.undo)
+        self.redo_action = act("Redo", "Ctrl+Y", self.model.redo)
+        self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
+        self.sidebar.menu.addSeparator()
+        act("Open stack…", "Ctrl+Shift+O", self.open_stack_dialog)
+        act("Save stack…", "Ctrl+Shift+S", self.save_stack_dialog)
+        self.sidebar.menu.addSeparator()
+        self.full_screen_action = act("Full-screen preview", "F11", self.toggle_full_screen)
+        self.sidebar.menu.addSeparator()
+        act("Quit", "Ctrl+Q", self.close)
+        self.play_action = act("Play / pause", "Space", self._space, menu=False)
+        act("Fit", "Ctrl+0", self.canvas.fit, menu=False)
+        act("Actual size", "Ctrl+1", self.canvas.actual_size, menu=False)
+        act("Zoom in", "Ctrl+=", self.canvas.zoom_in, menu=False)
+        act("Zoom out", "Ctrl+-", self.canvas.zoom_out, menu=False)
+        self.leave_full_screen_action = act("Leave full screen", "Esc",
+                                            lambda: self.toggle_full_screen(False), menu=False)
+        self.leave_full_screen_action.setEnabled(False)
+        self.sidebar.about_button.clicked.connect(self.about)
+        self.sidebar.stack_tab.open_source.connect(
+            lambda: self.sidebar.tabs.setCurrentWidget(self.sidebar.source_tab))
+        self.sidebar.effects_tab.variations_requested.connect(self.show_variations)
+        self.sidebar.presets_tab.applied.connect(
+            lambda pid: self.statusBar().showMessage(
+                f"Applied preset {engine.get_preset(pid)['name']}", 6000))
+
+    def _space(self):
+        if not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
+            self.playback.toggle_play()
+
+    def _update_undo(self):
+        self.undo_action.setEnabled(self.model.can_undo())
+        self.redo_action.setEnabled(self.model.can_redo())
+
+    # -- full screen and "hold \ to compare" (the backslash key) ---------------------
+    def is_full_screen_preview(self) -> bool:
+        return self._full_screen
+
+    def toggle_full_screen(self, on: bool | None = None) -> None:
+        """F11: only the picture, full screen (sidebar and bottom bar hidden)."""
+        on = (not self.is_full_screen_preview()) if on is None else on
+        if on == self.is_full_screen_preview() or (on and self.source is None):
+            return
+        self._full_screen = on
+        for w in (self.sidebar, self.bottom_bar, self.statusBar()):
+            w.setVisible(not on)
+        self.playback.bar.setVisible(not on and self.playback.active)
+        self.leave_full_screen_action.setEnabled(on)
+        if not self.headless:
+            self.showFullScreen() if on else self.showNormal()
+        self.canvas.fit()
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t in (QEvent.KeyPress, QEvent.KeyRelease) and ev.key() == Qt.Key_Backslash \
+                and not ev.isAutoRepeat() and self.isActiveWindow() \
+                and not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
+            self.canvas.set_holding_original(t == QEvent.KeyPress)
+            return True
+        return False
+
+    # -- stack files --------------------------------------------------------------
+    def open_stack_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Open stack", "", STACK_FILTER)
+        if path:
+            self.open_stack(path)
+
+    def open_stack(self, path) -> bool:
+        try:
+            settings = engine.load_settings(path)
+        except engine.SettingsError as e:
+            self.show_error("Could not open stack", str(e))
+            return False
+        self.model.set_settings(settings)
+        anim = StackModel.with_source(settings).get("animate")   # node ids as in the model
+        if anim or self.playback.src is None:
+            self.playback.set_animate(anim)
+        self.stack_path = Path(path)
+        self.statusBar().showMessage(f"Opened stack {Path(path).name}", 6000)
+        return True
+
+    def save_stack_dialog(self):
+        start = str(self.stack_path or Path.home() / "stack.json")
+        path, _ = QFileDialog.getSaveFileName(self, "Save stack", start, STACK_FILTER)
+        if path:
+            self.save_stack(path)
+
+    def save_stack(self, path) -> bool:
+        try:
+            engine.save_settings(self.playback.settings(self.model.snapshot()), path)
+        except (OSError, engine.SettingsError) as e:
+            self.show_error("Could not save stack", str(e))
+            return False
+        self.stack_path = Path(path)
+        self.statusBar().showMessage(f"Saved stack {Path(path).name}", 6000)
+        return True
+
+    # -- variations (E2) ------------------------------------------------------------
+    def show_variations(self, seed: int | None = None, show: bool = True):
+        """Open the variations grid for the active layer; returns the dialog."""
+        from .variations import VariationsDialog
+        node = self.model.active_node()
+        if self.source is None or node is None:
+            self.statusBar().showMessage("Open an image and pick a method first.", 5000)
+            return None
+        self._variation_seed = getattr(self, "_variation_seed", 0) + 1
+        dlg = VariationsDialog(self.source, self.model.snapshot(), node["id"],
+                               seed if seed is not None else self._variation_seed, self)
+        dlg.adopted.connect(lambda s, nid=node["id"]: self.model.set_settings(s, active=nid))
+        if show and not self.headless:
+            dlg.exec()
+        return dlg
+
+    def about(self):
+        """Version, build details and the third-party licences; returns the dialog."""
+        from .about import AboutDialog
+        dlg = AboutDialog(APP_NAME, self)
+        if not self.headless:
+            dlg.exec()
+        return dlg
+
+    def show_error(self, title: str, message: str) -> None:
+        if message.startswith("MemoryError"):
+            message = MEMORY_HINT
+        self.last_error = f"{title}: {message}"
+        _log.warning("%s: %s", title, message)
+        if self.headless:
+            print(f"error: {self.last_error}", file=sys.stderr)
+        else:
+            QMessageBox.critical(self, title, message)
+
+    # -- source image -----------------------------------------------------------
+    def open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Open image or video", "", OPEN_FILTER)
+        if path:
+            self.open_image(path)
+
+    def open_sequence_dialog(self):
+        folder = QFileDialog.getExistingDirectory(self, "Open a folder of numbered images")
+        if folder:
+            self.open_image(folder)
+
+    def open_image(self, path) -> bool:
+        """Open a still, an animated GIF, a video or a folder of images (a sequence)."""
+        try:
+            if engine.is_multi_frame(path):
+                src = engine.open_frames(path)
+                if src.is_animated:
+                    if not self.set_source(src.frame(0), Path(path).name, Path(path)):
+                        return False
+                    self.playback.set_frames(src)
+                    w, h = src.size
+                    extra = ""
+                    if src.kind == "video":
+                        extra = f", {src.count / src.fps:.1f} s" + (
+                            ", with sound" if src.info.audio else "")
+                    self.statusBar().showMessage(
+                        f"{src.count} frames, {w} × {h}, {src.fps:.1f} fps{extra}", 6000)
+                    return True
+                img = src.frame(0)
+            else:
+                img = engine.load_image(path)
+        except engine.ImageLoadError as e:
+            self.show_error("Could not open image", str(e))
+            return False
+        except MemoryError:
+            self.show_error("Could not open image", MEMORY_HINT)
+            return False
+        return self.set_source(img, Path(path).name, Path(path))
+
+    def limit_size(self, img):
+        """Above LARGE_PIXELS, offer to downscale (every edit renders the whole
+        picture at export). Returns the image to use, or None to cancel. Headless:
+        `large_image_choice` decides ("keep" or "downscale")."""
+        h, w = img.shape[:2]
+        if h * w <= LARGE_PIXELS:
+            return img
+        f = (LARGE_PIXELS / (h * w)) ** 0.5
+        size = (max(1, int(w * f)), max(1, int(h * f)))
+        if self.headless:
+            choice = self.large_image_choice
+        else:
+            box = QMessageBox(QMessageBox.Question, "Very large image",
+                              f"This image is {w:,} × {h:,} ({h * w / 1e6:.0f} MP). Effects and "
+                              f"export will be slow and need a lot of memory.\n\nDownscale it "
+                              f"to {size[0]:,} × {size[1]:,} ({LARGE_PIXELS // 1_000_000} MP)?",
+                              parent=self)
+            down = box.addButton("Downscale", QMessageBox.AcceptRole)
+            keep = box.addButton("Keep full size", QMessageBox.DestructiveRole)
+            box.addButton(QMessageBox.Cancel)
+            box.setDefaultButton(down)
+            box.exec()
+            clicked = box.clickedButton()
+            choice = "downscale" if clicked is down else "keep" if clicked is keep else "cancel"
+        if choice == "cancel":
+            return None
+        if choice == "downscale":
+            import cv2
+            try:
+                return cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+            except (MemoryError, cv2.error):
+                self.show_error("Could not downscale", MEMORY_HINT)
+                return None
+        return img
+
+    def paste(self):
+        cb = QApplication.clipboard()
+        md = cb.mimeData()
+        if md is not None and md.hasUrls():
+            files = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
+            if files:
+                self.open_image(files[0])
+                return
+        img = cb.image()
+        if img.isNull():
+            self.statusBar().showMessage("The clipboard has no image.", 4000)
+            return
+        self.set_source(from_qimage(img), "Pasted image", None)
+
+    def set_source(self, img, name: str, path: Path | None = None) -> bool:
+        img = self.limit_size(img)
+        if img is None:
+            return False
+        self.source, self.source_name, self.source_path = img, name, path
+        self.preview = None
+        self.playback.reset()
+        h, w = img.shape[:2]
+        self.bottom_bar.set_file(name, (w, h))
+        self.canvas.fit_mode = True
+        self.canvas.set_original(img)
+        thumb = _thumbnail(img)
+        self.sidebar.effects_tab.set_thumbnail(thumb, thumb.shape[1] / img.shape[1])
+        self.sidebar.presets_tab.set_thumbnail(img)
+        self.schedule_render(immediate=True)
+        return True
+
+    def show_frame(self, img) -> None:
+        """Another frame of the open GIF, video or sequence (playing or scrubbing)."""
+        self.source = img
+        self.canvas.set_original(img)
+        self.schedule_render(immediate=True)
+
+    def remove_image(self):
+        self.source = self.source_name = self.source_path = self.preview = None
+        self.playback.reset()
+        self.canvas.clear()
+        self.sidebar.effects_tab.set_thumbnail(None)
+        self.sidebar.presets_tab.set_thumbnail(None)
+        self.toggle_full_screen(False)
+        self.bottom_bar.set_file(None)
+        self.statusBar().showMessage("Open an image to start.")
+
+    def dragEnterEvent(self, e):
+        if e.mimeData().hasUrls() and any(u.isLocalFile() for u in e.mimeData().urls()):
+            e.acceptProposedAction()
+
+    def dropEvent(self, e):
+        files = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
+        if files:
+            self.open_image(files[0])
+
+    # -- preview ----------------------------------------------------------------
+    def preview_scale(self) -> float:
+        return preview_scale(self.source.shape) if self.source is not None else 1.0
+
+    def schedule_render(self, immediate: bool = False) -> None:
+        """Ask for a preview. While a mouse button is held (a slider or swatch
+        drag) a quicker half-size draft is rendered; the full preview follows as
+        soon as the button is released."""
+        if self.source is None:
+            return
+        scale = self.preview_scale()
+        if not immediate and QApplication.mouseButtons() & Qt.LeftButton:
+            scale = draft_scale(self.source.shape, scale)
+            self._refine.start()
+        self.renderer.request(self.source, self.render_settings(), scale, immediate=immediate)
+
+    def render_settings(self) -> dict:
+        """The stack as rendered now: the current frame's settings when
+        animating (moved parameters, frame seed, loop time), else the stack."""
+        return self.playback.frame_settings(self.model.snapshot())
+
+    def _check_refine(self):
+        if not (QApplication.mouseButtons() & Qt.LeftButton):
+            self._refine.stop()
+            self.schedule_render()
+
+    def _on_preview(self, img, scale, seconds):
+        if self.source is None:
+            return
+        self.preview = img
+        # SVG only for flat-color results (checked on a sparse sample: quick)
+        self.bottom_bar.set_svg_enabled(engine.is_flat(img[::4, ::4]))
+        h, w = self.source.shape[:2]
+        self.canvas.set_image(img, (w, h))
+        kind = "Draft" if scale < self.preview_scale() - 1e-9 else "Preview"
+        self.statusBar().showMessage(
+            f"{kind} {img.shape[1]} × {img.shape[0]} ({scale * 100:.0f}% of full size) "
+            f"rendered in {seconds:.2f} s")
+
+    def wait_for_preview(self, timeout: float = 60.0) -> bool:
+        """Process events until the latest preview has arrived (tests, smoke test)."""
+        end = time.monotonic() + timeout
+        while self.renderer.pending() and time.monotonic() < end:
+            QCoreApplication.processEvents(QEventLoop.AllEvents, 50)
+            time.sleep(0.005)
+        return not self.renderer.pending()
+
+    # -- export, clipboard and batch -------------------------------------------------------
+    def _busy(self) -> bool:
+        if self._export_worker is not None and self._export_worker.isRunning():
+            self.statusBar().showMessage("An export is already running.", 4000)
+            return True
+        return False
+
+    def _run_worker(self, worker: ExportWorker, wait: bool) -> None:
+        self._export_worker = worker
+        if not self.headless:
+            ExportDialog(worker, self).show()
+        worker.start()
+        if wait:
+            while worker.isRunning():
+                QCoreApplication.processEvents(QEventLoop.AllEvents, 50)
+                worker.wait(20)
+            QCoreApplication.processEvents()
+
+    def export(self, path=None, fmt: str | None = None, wait: bool = False,
+               options: engine.ExportOptions | None = None, force: bool = False) -> bool:
+        """Export at full resolution with the export options (`fmt` overrides
+        the format)."""
+        if self.source is None or self._busy():
+            return False
+        opts = engine.ExportOptions.from_dict(
+            {**(options or self.export_options).to_dict(),
+             "format": fmt or self.bottom_bar.export_format()})
+        if path is None:
+            base = self.source_path.stem if self.source_path else "image"
+            folder = self.source_path.parent if self.source_path else Path.home()
+            path = choose_export_path(self, folder / f"{base}_e2{opts.extension}", opts.format)
+            if path is None:
+                return False
+        worker = ExportWorker(self.source, self.render_settings(), Path(path), opts, force, self)
+        worker.done.connect(self._export_done)
+        worker.failed.connect(lambda m: self.show_error("Export failed", m))
+        worker.too_complex.connect(
+            lambda n, lim, p=Path(path), o=opts: self._svg_too_complex(n, lim, p, o, wait))
+        self.statusBar().showMessage(f"Exporting {Path(path).name}…")
+        self._run_worker(worker, wait)
+        return True
+
+    def _svg_too_complex(self, count, limit, path, opts, wait):
+        msg = (f"The SVG would have {count:,} elements (your limit is {limit:,}). Large SVGs "
+               "are slow to open in other apps. Export it anyway?")
+        if self.headless:
+            self.show_error("SVG export", msg)
+            return
+        if QMessageBox.question(self, "Large SVG", msg) == QMessageBox.Yes:
+            QTimer.singleShot(0, lambda: self.export(path, "svg", wait, opts, force=True))
+
+    def _export_done(self, path, seconds):
+        self.last_export = path
+        self.statusBar().showMessage(f"Exported {Path(path).name} in {seconds:.2f} s", 8000)
+
+    def copy_result(self, wait: bool = False) -> bool:
+        """Render at full resolution and put the result on the clipboard."""
+        if self.source is None or self._busy():
+            return False
+        worker = ExportWorker(self.source, self.render_settings(), None, None, parent=self)
+        worker.rendered.connect(self._copy_done)
+        worker.failed.connect(lambda m: self.show_error("Copy failed", m))
+        self.statusBar().showMessage("Copying the result…")
+        self._run_worker(worker, wait)
+        return True
+
+    def _copy_done(self, img, seconds):
+        QApplication.clipboard().setImage(to_qimage(img))
+        self.last_copy = img
+        self.statusBar().showMessage(
+            f"Copied {img.shape[1]} × {img.shape[0]} result to the clipboard ({seconds:.2f} s)",
+            8000)
+
+    def show_export_options(self, show: bool = True):
+        dlg = ExportOptionsDialog(self.export_options, self)
+        dlg.format.setCurrentIndex(dlg.format.findData(self.bottom_bar.export_format()))
+        if show and not self.headless:
+            if dlg.exec() == QDialog.Accepted:
+                self.apply_export_options(dlg.options())
+        return dlg
+
+    def apply_export_options(self, options: engine.ExportOptions) -> None:
+        self.export_options = engine.ExportOptions.from_dict(options.to_dict())
+        self.bottom_bar.set_export_format(self.export_options.format)
+
+    def show_batch(self, show: bool = True):
+        from .batch_dialog import BatchDialog
+        opts = engine.ExportOptions.from_dict({**self.export_options.to_dict(),
+                                               "format": self.bottom_bar.export_format()})
+        start = self.source_path.parent if self.source_path else None
+        dlg = BatchDialog(self.model.snapshot(), opts, start, self)
+        if self.source_path is not None:
+            dlg.add_paths([self.source_path])
+        if show and not self.headless:
+            dlg.exec()
+        return dlg
+
+    def closeEvent(self, e):
+        app = QApplication.instance()
+        if app is not None:
+            app.removeEventFilter(self)
+        if self._export_worker is not None:
+            self._export_worker.wait()
+        self.playback.shutdown()
+        self.renderer.shutdown()
+        super().closeEvent(e)
+
+
+def _thumbnail(img):
+    """Small RGB uint8 copy of the source for color previews."""
+    import cv2
+    h, w = img.shape[:2]
+    f = min(1.0, THUMB_EDGE / max(h, w))
+    small = cv2.resize(img[..., :3], (max(1, round(w * f)), max(1, round(h * f))),
+                       interpolation=cv2.INTER_AREA)
+    return small

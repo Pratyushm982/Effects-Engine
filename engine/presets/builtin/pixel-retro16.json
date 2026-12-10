@@ -1,0 +1,32 @@
+{
+ "schema": 1,
+ "name": "Retro 16 Colors",
+ "category": "Pixel",
+ "tags": [
+  "retro",
+  "palette"
+ ],
+ "description": "Floyd\u2013Steinberg into a 16-color retro palette, big pixels.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "saturation": 0.2
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.floyd_steinberg",
+    "params": {
+     "scale": 3,
+     "color_mode": "color",
+     "palette": "retro16"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.2}},
+    {"id": "n2", "effect": "dither.square_halftone",
+     "params": {"layout": "checker", "background": "light", "cell": 8,
+                "dark": "#1e3311", "light": "#b8d63a"}}
+  ]
+}

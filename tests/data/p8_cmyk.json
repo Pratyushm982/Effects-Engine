@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.1, "saturation": 0.2}},
+    {"id": "n2", "effect": "dither.halftone",
+     "params": {"mode": "am", "shape": "round", "frequency": 160, "softness": 18,
+                "color_mode": "color", "channels": "cmyk", "gcr": 70, "inks": "process",
+                "influence": 0}}
+  ]
+}

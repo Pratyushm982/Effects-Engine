@@ -1,0 +1,40 @@
+{
+ "schema": 1,
+ "name": "Newspaper",
+ "category": "Print",
+ "tags": [
+  "halftone",
+  "mono"
+ ],
+ "description": "Black round-dot halftone on off-white paper.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.15
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.halftone",
+    "params": {
+     "frequency": 120,
+     "dark": "#1a1a1a",
+     "light": "#f1ede3"
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "texture.grain",
+    "params": {
+     "mode": "film",
+     "strength": 15
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust",
+     "params": {"contrast": 0.35, "saturation": 0.4, "shadows": -0.2, "highlights": 0.15, "hue": -12}}
+  ]
+}

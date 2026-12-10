@@ -1,0 +1,31 @@
+{
+ "schema": 1,
+ "name": "Pixel Sort Drips",
+ "category": "Glitch",
+ "tags": [
+  "sort"
+ ],
+ "description": "Bright runs sorted downward into drips.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.1
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "glitch.pixel_sort",
+    "params": {
+     "low": 35,
+     "high": 95,
+     "direction": "down"
+    }
+   }
+  ]
+ }
+}

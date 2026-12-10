@@ -1,68 +1,34 @@
-import cv2
-from effects.dither import DitherEffect
+"""Effects Engine (E²) launcher.
 
-# ─────────────────────────────
-# Load test image
-# ─────────────────────────────
-
-img = cv2.imread("assets/test.jpg")
-if img is None:
-    raise FileNotFoundError("assets/test.jpg not found")
-
-fx = DitherEffect()
-
-# ─────────────────────────────
-# Styles to audit
-# ─────────────────────────────
-
-audit_styles = [
-    "wave_x",
-    "wave_y",
-]
-
-# ─────────────────────────────
-# BASE PARAMETER PRESET
-# (this is what you tweak)
-# ─────────────────────────────
-
-base_params = {
-    "cutoff": 0.0,
-    "pixel_size": 1,             
-    "contrast":1,
-    "midtones": 1,
-    "highlights": 1,
-    "luminance_threshold": 1,
-    "invert": "off",
-
-    # keep these stable for now
-    "pattern_strength": 4,
-    "glitch_strength": 30,
-    "wave_density": 15,
-    "depth": 5,
-    "luminance": 0.8,
+    .\\.venv\\Scripts\\python main.py [image]                 # open the desktop app
+    .\\.venv\\Scripts\\python main.py [image] --smoke-test    # offscreen self-check
+"""
+import sys
 
 
-}
+def _attach_console() -> None:
+    """The frozen exe is a windowed app with no console. For --smoke-test,
+    print to the console it was started from (if any)."""
+    if not getattr(sys, "frozen", False) or sys.stdout is not None:
+        return
+    import ctypes
+    if ctypes.windll.kernel32.AttachConsole(-1):        # ATTACH_PARENT_PROCESS
+        sys.stdout = open("CONOUT$", "w", encoding="utf-8", buffering=1)
+        sys.stderr = sys.stdout
 
-# ─────────────────────────────
-# Run audit
-# ─────────────────────────────
 
-for style in audit_styles:
-    # Start from effect defaults
-    params = {k: v.value for k, v in fx.params.items()}
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    smoke = "--smoke-test" in argv
+    args = [a for a in argv if not a.startswith("--")]
+    image = args[0] if args else None
+    if smoke:
+        _attach_console()
+        from ui.app import smoke_test
+        return smoke_test(image)
+    from ui.app import run
+    return run(image)
 
-    # Apply global overrides
-    params.update(base_params)
 
-    # Per-style override (if needed later)
-    params["style"] = style
-
-    try:
-        out = fx.apply(img, params)
-        cv2.imwrite(f"_audit_{style}.png", out)
-        print(f"[OK] {style}")
-    except Exception as e:
-        print(f"[FAIL] {style}: {e}")
-
-print("Dither audit complete")
+if __name__ == "__main__":
+    sys.exit(main())

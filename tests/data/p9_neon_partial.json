@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.2}},
+    {"id": "n2", "effect": "dither.ridgeline",
+     "params": {"direction": "horizontal", "background": "dark", "spacing": 10, "height": 45,
+                "weight": 2, "smoothing": 3, "color_mode": "color", "source": "gradient",
+                "gradient": "neon_bloom", "count": 8}},
+    {"id": "n3", "effect": "color.gradient_map",
+     "params": {"gradient": "custom",
+                "stops": [[0.0, "#000000"], [0.18, "#000000"], [0.4, "#ff5a1f"], [0.68, "#ff2d95"],
+                          [1.0, "#5b7cff"]]}},
+    {"id": "n4", "effect": "color.chromatic_aberration",
+     "params": {"mode": "linear", "split": "red_blue", "offset": 4, "angle": 0}}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.2}},
+    {"id": "n2", "effect": "dither.ridgeline",
+     "params": {"direction": "horizontal", "background": "dark", "spacing": 10, "height": 45,
+                "weight": 2, "smoothing": 3, "color_mode": "color", "source": "gradient",
+                "gradient": "neon_bloom", "count": 8}}
+  ]
+}

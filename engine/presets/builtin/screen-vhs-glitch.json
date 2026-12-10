@@ -1,0 +1,62 @@
+{
+ "schema": 1,
+ "name": "VHS Glitch",
+ "category": "Screen",
+ "tags": [
+  "vhs",
+  "glitch",
+  "crt"
+ ],
+ "description": "Torn JPEG bands, slices, a worn tape and a CRT.",
+ "settings": {
+  "schema": 1,
+  "seed": 3,
+  "stack": [
+   {
+    "id": "n0",
+    "effect": "glitch.jpeg",
+    "params": {
+     "mode": "corrupt",
+     "quality": 25,
+     "corruptions": 16,
+     "damage_rows": 3
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "glitch.slice",
+    "params": {
+     "amount": 25,
+     "shift": 12,
+     "min_band": 4,
+     "max_band": 40,
+     "split": 8
+    }
+   },
+   {
+    "id": "n2",
+    "effect": "signal.vhs",
+    "params": {
+     "color_bleed": 10,
+     "color_shift": 5,
+     "jitter": 2,
+     "wobble": 5,
+     "tracking": 60,
+     "noise": 20
+    }
+   },
+   {
+    "id": "n3",
+    "effect": "signal.crt",
+    "params": {
+     "line_spacing": 4,
+     "line_darkness": 35,
+     "mask": "aperture",
+     "mask_strength": 30,
+     "curvature": 15,
+     "vignette": 30
+    }
+   }
+  ]
+ }
+}

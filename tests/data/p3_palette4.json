@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+    {"id": "n1", "effect": "tone.adjust", "params": {"contrast": 0.2}},
+    {"id": "n2", "effect": "dither.floyd_steinberg",
+     "params": {"scale": 2, "color_mode": "color", "source": "palette", "palette": "custom",
+                "colors": ["#1d2340", "#2f5d4a", "#d6394f", "#f2a7c3"], "match": "brightness"}}
+  ]
+}

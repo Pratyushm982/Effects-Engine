@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "name": "Riso Pink and Blue",
+ "category": "Print",
+ "tags": [
+  "riso"
+ ],
+ "description": "Two-ink risograph print with grain and misregistration.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.1
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.riso",
+    "params": {
+     "color_mode": "color",
+     "palette": "riso_pink_blue",
+     "colors": [
+      "#f7f1e8",
+      "#ff4fa3",
+      "#2a5bd7",
+      "#1b1b2a"
+     ]
+    }
+   }
+  ]
+ }
+}
