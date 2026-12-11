@@ -2,7 +2,7 @@
 
 A Windows desktop app for creative image effects: dithering, palettes, halftone, glitch, glow and more, in an editable effect stack with live preview and full-resolution export.
 
-**Status:** v1.0.0 (images), plus animated GIFs, image sequences and moving-picture animation (Phase 17) and video with time effects (Phase 18). See [docs/PLAN.md](docs/PLAN.md) for the roadmap and [docs/PROGRESS.md](docs/PROGRESS.md) for where things stand.
+**Status:** v1.0.0: images, plus animated GIFs, image sequences, moving-picture animation and video with time effects.
 
 ## Use the Windows app
 
@@ -84,3 +84,7 @@ powershell -ExecutionPolicy Bypass -File tools\build_windows.ps1
 ```
 
 This makes `dist\EffectsEngine\EffectsEngine.exe` (PyInstaller, one folder) and `dist\EffectsEngine-<version>-win64.zip`. Test the build and release with [docs/RELEASE.md](docs/RELEASE.md).
+
+## Licence
+
+Effects Engine is free software under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version. It comes with no warranty. The Windows build also bundles third-party software under its own licences: see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

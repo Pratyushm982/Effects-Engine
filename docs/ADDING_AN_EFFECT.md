@@ -1,6 +1,6 @@
 # Adding a new effect
 
-An effect is **one Python file**. You don't edit the UI, the CLI, presets or any list: the engine finds the file at start-up (PLAN.md §5.8).
+An effect is **one Python file**. You don't edit the UI, the CLI, presets or any list: the engine finds the file at start-up.
 
 ## 1. Scaffold it
 

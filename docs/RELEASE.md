@@ -51,7 +51,7 @@ powershell -ExecutionPolicy Bypass -File tools\measure_startup.ps1 -Runs 3
 
 ## 5. Record and publish (only with the owner's go-ahead)
 
-- [ ] Note version, zip size, start time and test results in `docs/PROGRESS.md`; commit "Release <version>".
+- [ ] Note version, zip size, start time and test results in the release notes; commit "Release <version>".
 - [ ] Tag `v<version>`, push, and attach the zip to a GitHub release with short notes (new effects, fixes, known issues, the SmartScreen note from the user guide).
 - [ ] FFmpeg (GPL-3.0, D44): attach the FFmpeg source archive of the bundled version to the same release, so the source is offered from the same place as the binary. Check that `licenses\FFMPEG-NOTICE.txt` names the bundled version. This applies to a public GitHub release. A zip given privately to a friend also counts as distributing it, so give them the source archive too.
 

@@ -1,5 +1,7 @@
 # Third-party software
 
+Effects Engine's own code is licensed under the GPL-3.0-or-later (`LICENSE` in the repo and next to the exe). The projects below keep their own licences.
+
 The Windows build of Effects Engine bundles the projects below. Their full licence texts are copied into `licenses\` next to `EffectsEngine.exe` by `tools\build_windows.ps1` (from each package's own licence files), and the About dialog lists them. Keep this list, `ui/about.py` (`THIRD_PARTY`) and `packaging/build_helpers.py` (`BUNDLED`) in step when a dependency changes.
 
 | Project | Version | Used for | Licence | Notes |

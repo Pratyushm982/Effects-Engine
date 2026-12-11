@@ -15,7 +15,7 @@ folder).
 
 Effects Engine runs the program as a separate process and exchanges image
 data with it through pipes; it does not link to FFmpeg. Effects Engine's own
-code is not covered by the GPL.
+code has its own licence (GPL-3.0-or-later, see LICENSE next to the exe).
 
 Source code
 -----------
