@@ -28,7 +28,7 @@ Qt and PySide6 are used under the LGPL-3.0. The build is one-folder (D42): the Q
 Video needs an ffmpeg program. The one bundled by imageio-ffmpeg is a GPL-3.0 build (it includes the x264 H.264 encoder, which is GPL). Effects Engine does not link to it: it ships the unmodified `ffmpeg-…exe` as a separate program and talks to it through pipes (frames in, frames out), which the GPL treats as aggregation, so the rest of the app keeps its own licence. What the GPL asks of us when we distribute it:
 
 - ship the GPL-3.0 text (`licenses\GPL-3.0.txt`) and a notice saying what the program is and where its source is (`licenses\FFMPEG-NOTICE.txt`, from `packaging/licenses/`);
-- make the corresponding source available: FFmpeg 9.0.2 from https://ffmpeg.org/releases/ and the build scripts/configuration from https://www.gyan.dev/ffmpeg/builds/. For a public release, also attach the FFmpeg 9.0.2 source archive to the release (see `docs/RELEASE.md`), so the source stays available from the same place as the binary.
+- make the corresponding source available: FFmpeg 9.0.2 from https://ffmpeg.org/releases/ and the build scripts/configuration from https://www.gyan.dev/ffmpeg/builds/. For a public release, also attach the FFmpeg 9.0.2 source archive to the release, so the source stays available from the same place as the binary.
 
 `licenses\FFMPEG-NOTICE.txt` also lists the build's full configuration (the external libraries compiled in) and the archived gyan.dev package, whose README gives the library versions.
 
@@ -39,7 +39,7 @@ Video needs an ffmpeg program. The one bundled by imageio-ffmpeg is a GPL-3.0 bu
 3. **Ship a smaller LGPL build that encodes H.264 with Windows' own encoder** (`h264_mf`, Media Foundation; the bundled build has it too). This needs an LGPL ffmpeg build from elsewhere (a new binary to vet) and a code change in the exporter. Media Foundation encodes by bitrate, not quality (no CRF), and its output is somewhat lower quality than x264's.
 4. **Build our own minimal ffmpeg** (only the decoders and muxers we use, plus x264). Then the corresponding source is two archives: FFmpeg and x264. This needs an MSYS2 toolchain and repeating the build for each update.
 
-**Decision (D47, 2026-12-11): option B. Keep the bundled ffmpeg** and attach the FFmpeg source archive to every release that ships it (`docs/RELEASE.md` §5). The library sources are pointed to (above), not mirrored; the owner accepts that small remaining risk. Options 1–4 stay here in case this is revisited. GPL duties apply only when the zip is given to someone else; personal use carries none.
+**Decision (D47, 2026-12-11): option B. Keep the bundled ffmpeg** and attach the FFmpeg source archive to every release that ships it. The library sources are pointed to (above), not mirrored; the owner accepts that small remaining risk. Options 1–4 stay here in case this is revisited. GPL duties apply only when the zip is given to someone else; personal use carries none.
 
 Users can replace the program: set `IMAGEIO_FFMPEG_EXE` to another `ffmpeg.exe` before starting the app.
 

@@ -83,7 +83,7 @@ $env:QT_QPA_PLATFORM='offscreen'; .\.venv\Scripts\python main.py assets\test.jpg
 powershell -ExecutionPolicy Bypass -File tools\build_windows.ps1
 ```
 
-This makes `dist\EffectsEngine\EffectsEngine.exe` (PyInstaller, one folder) and `dist\EffectsEngine-<version>-win64.zip`. Test the build and release with [docs/RELEASE.md](docs/RELEASE.md).
+This makes `dist\EffectsEngine\EffectsEngine.exe` (PyInstaller, one folder) and `dist\EffectsEngine-<version>-win64.zip`.
 
 ## Licence
 
