@@ -1,4 +1,4 @@
-"""The right-hand column (Phase 16, D50): shortcut tiles, then "Effect layers":
+"""The right-hand column (Phase 16, D50): a row of shortcut buttons, then "Effect layers":
 a Source card (tone, before every layer) and one folder-style card per layer.
 
 A layer card has a tab with the effect's name, a header in the effect family's
@@ -14,7 +14,7 @@ UI code.
 from __future__ import annotations
 
 from PySide6.QtCore import QMimeData, QPoint, QRectF, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QDrag, QFont, QPainter, QPixmap
+from PySide6.QtGui import QDrag, QFont, QFontMetrics, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFrame, QGraphicsOpacityEffect, QGridLayout,
                                QHBoxLayout,
                                QLabel, QMenu, QScrollArea, QSizePolicy, QToolButton, QVBoxLayout,
@@ -35,41 +35,60 @@ _BLEND = dict(engine.blend_modes())
 
 # -- small parts --------------------------------------------------------------------------
 class Tile(QAbstractButton):
-    """A coloured shortcut tile: icon top left, label bottom left."""
+    """A compact shortcut button in neutral colours (effect-family colours are
+    kept for the effects themselves): icon, label and, for a button that opens
+    a menu, a ▾ on the right."""
 
-    def __init__(self, text: str, icon_name: str, family: str, parent=None):
+    PAD, ICON, GAP, ARROW = 7, 14, 4, 8
+
+    def __init__(self, text: str, icon_name: str, menu: bool = False, parent=None):
         super().__init__(parent)
         self.setText(text)
         self.icon_name = icon_name
-        self.family = family
+        self.menu = menu
         self.setCursor(Qt.PointingHandCursor)
-        self.setFixedHeight(76)
+        self.setFixedHeight(36)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        self.setMinimumWidth(80)
+        self.setMinimumWidth(self.sizeHint().width())
+
+    def _font(self) -> QFont:
+        f = QFont(self.font())
+        f.setWeight(QFont.Medium)
+        return f
 
     def sizeHint(self):
-        return QSize(96, 76)
+        w = self.PAD * 2 + self.ICON + self.GAP + \
+            QFontMetrics(self._font()).horizontalAdvance(self.text()) + 2
+        if self.menu:
+            w += 4 + self.ARROW
+        return QSize(w, 36)
 
     def paintEvent(self, _e):
         t = theme.current()
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        p.setPen(Qt.NoPen)
-        col = theme.QColor(t[self.family])
+        bg = theme.QColor(t["card"])
         if self.isDown():
-            col = col.darker(112)
-        elif self.underMouse():
-            col = col.lighter(106)
-        p.setBrush(col)
-        p.drawRoundedRect(r, 12, 12)
-        on = theme.QColor(t["on"])
-        p.drawPixmap(12, 13, icons.pixmap(self.icon_name, on, 22))
-        f = QFont(self.font())
-        f.setWeight(QFont.Medium)
-        p.setFont(f)
-        p.setPen(on)
-        p.drawText(r.adjusted(12, 0, -6, -10), Qt.AlignLeft | Qt.AlignBottom, self.text())
+            bg = theme.QColor(t["line"])
+        border = t["accent"] if self.property("kbfocus") == "true" else \
+            t["muted"] if self.underMouse() else t["line2"]
+        p.setPen(QPen(theme.QColor(border), 1))
+        p.setBrush(bg)
+        p.drawRoundedRect(r, 10, 10)
+        fg = theme.QColor(t["text"] if self.isEnabled() else t["muted"])
+        y = (self.height() - self.ICON) // 2
+        p.drawPixmap(self.PAD, y, icons.pixmap(self.icon_name, fg, self.ICON))
+        p.setFont(self._font())
+        p.setPen(fg)
+        x = self.PAD + self.ICON + self.GAP
+        right = self.width() - self.PAD - ((4 + self.ARROW) if self.menu else 0)
+        p.drawText(QRectF(x, 0, right - x, self.height()), Qt.AlignLeft | Qt.AlignVCenter,
+                   self.text())
+        if self.menu:
+            a = self.ARROW
+            p.drawPixmap(self.width() - self.PAD - a, (self.height() - a) // 2,
+                         icons.pixmap("chevron_down", theme.QColor(t["muted"]), a))
 
     def enterEvent(self, e):
         self.update()
@@ -172,6 +191,7 @@ class BlendSection(CollapsibleSection):
                                   "options": [{"value": k, "label": v} for k, v in modes]})
         self.strength = SliderWidget({"type": "float", "name": "opacity", "label": "Strength",
                                       "default": 1.0, "min": 0.0, "max": 1.0, "step": 0.01,
+                                      "display_scale": 100, "unit": "%",
                                       "help": "How much of this layer shows (0 = none)."})
         self.strength.value_label.setText("")
         self.mode.changed.connect(lambda v: self._edit(blend=v))
@@ -339,8 +359,8 @@ class _CardBase(QWidget):
         self.header.setObjectName("cardHeader")
         self.header.setProperty("family", family)
         self.head = QHBoxLayout(self.header)
-        self.head.setContentsMargins(12, 6, 8, 6)
-        self.head.setSpacing(4)
+        self.head.setContentsMargins(12, 4, 8, 4)
+        self.head.setSpacing(6)
         lay.addWidget(self.header)
         self.body = QFrame()
         self.body.setObjectName("cardBody")
@@ -456,7 +476,7 @@ class LayerCard(_CardBase):
         self.head.addWidget(self.eye)
         self.head.addWidget(_icon_button("duplicate", "Duplicate this layer",
                                          lambda: model.duplicate(self.node_id), on, 16))
-        self.remove_button = _icon_button("close", "Remove this layer",
+        self.remove_button = _icon_button("trash", "Remove this layer (Ctrl+Z brings it back)",
                                           lambda: model.remove_node(self.node_id), on, 16)
         self.head.addWidget(self.remove_button)
         self.add_chevron()
@@ -650,18 +670,18 @@ class LayersPanel(QFrame):
         lay.setContentsMargins(16, 16, 14, 16)
         lay.setSpacing(12)
         tiles = QHBoxLayout()
-        tiles.setSpacing(8)
-        self.add_tile = Tile("Add effect", "plus", theme.TILE_KEYS["add"])
+        tiles.setSpacing(5)
+        self.add_tile = Tile("Add effect", "plus")
         self.add_tile.setToolTip("Browse every effect and add one as a new layer")
         self.add_tile.clicked.connect(self.add_requested)
-        self.presets_tile = Tile("Presets", "grid", theme.TILE_KEYS["presets"])
+        self.presets_tile = Tile("Presets", "grid")
         self.presets_tile.setToolTip("Ready-made looks and your saved ones")
         self.presets_tile.clicked.connect(self.presets_requested)
-        self.random_tile = Tile("Randomize", "dice", theme.TILE_KEYS["randomize"])
+        self.random_tile = Tile("Randomize", "dice", menu=True)
         self.random_tile.setToolTip("Shuffle the active layer: its settings, its colors or "
                                     "its method")
         self.random_tile.clicked.connect(self._random_menu)
-        self.variations_tile = Tile("Variations", "sparkle", theme.TILE_KEYS["variations"])
+        self.variations_tile = Tile("Variations", "sparkle")
         self.variations_tile.setToolTip("Four random takes on the active layer to pick from")
         self.variations_tile.clicked.connect(lambda: self.variations(self.model.active))
         for t in (self.add_tile, self.presets_tile, self.random_tile, self.variations_tile):
@@ -679,11 +699,11 @@ class LayersPanel(QFrame):
         self.add_button = QToolButton()
         self.add_button.setObjectName("addEffect")
         self.add_button.setText("+ Add")
-        self.add_button.setToolTip("Add an effect as a new layer on top")
+        self.add_button.setToolTip("Add an effect as the last layer (applied after the others)")
         self.add_button.clicked.connect(self.add_requested)
         head.addWidget(self.add_button)
         lay.addLayout(head)
-        self.help = QLabel("Top to bottom · drag ⠿ to reorder · click a name to open or close")
+        self.help = QLabel("Applied top to bottom · drag ⠿ to reorder · click a name to open/close")
         self.help.setObjectName("helpText")
         self.help.setWordWrap(True)
         lay.addWidget(self.help)

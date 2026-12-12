@@ -1,11 +1,12 @@
 """Floating toolbar at the bottom centre of the picture: pixel inspector, show
 original, split view | zoom −, zoom % (click for 1:1), zoom +, Fit | full
-screen. Also the slim "Opening…" bar shown while a file loads."""
+screen | a small moving bar while a preview renders (shown only when a render takes
+more than a moment). Also the slim "Opening…" bar shown while a file loads."""
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QToolButton,
-                               QVBoxLayout)
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QProgressBar, QSizePolicy,
+                               QToolButton, QVBoxLayout)
 
 from . import icons, theme
 from .canvas import Canvas
@@ -63,10 +64,35 @@ class CanvasToolbar(QFrame):
         divider()
         self.full = button("", "Full-screen preview (F11)", full_screen or (lambda: None),
                            icon="fullscreen")
+        self.busy = QProgressBar()           # "rendering": its space is kept when hidden
+        self.busy.setObjectName("renderBusy")
+        self.busy.setRange(0, 0)
+        self.busy.setFixedSize(28, 4)
+        self.busy.setToolTip("Rendering the preview…")
+        pol = self.busy.sizePolicy()
+        pol.setRetainSizeWhenHidden(True)
+        self.busy.setSizePolicy(pol)
+        self.busy.hide()
+        lay.addSpacing(4)
+        lay.addWidget(self.busy, 0, Qt.AlignVCenter)
+        lay.addSpacing(4)
+        self._busy_timer = QTimer(self)
+        self._busy_timer.setSingleShot(True)
+        self._busy_timer.setInterval(250)    # quick renders never flash it
+        self._busy_timer.timeout.connect(self.busy.show)
         canvas.zoom_changed.connect(self._show_zoom)
         canvas.installEventFilter(self)
         theme.manager.changed.connect(lambda _t: self._recolor())
         self._place()
+
+    def set_busy(self, on: bool) -> None:
+        """Show the moving bar while a preview renders (after a short delay)."""
+        if on:
+            if not self.busy.isVisible() and not self._busy_timer.isActive():
+                self._busy_timer.start()
+        else:
+            self._busy_timer.stop()
+            self.busy.hide()
 
     def _recolor(self):
         for b, name in self._icons:

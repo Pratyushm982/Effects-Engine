@@ -1,6 +1,6 @@
 """The effect picker at the top of every layer card: a dropdown of every dither
-and effect, grouped by family, that shows the current one as
-"● Name   Family · i of n". Everything comes from the engine's registry, so a
+and effect, grouped by family, that shows the current one as "● Name  Family"
+(the family is left out when it is the same word as the name). Everything comes from the engine's registry, so a
 new effect or family appears here without UI changes."""
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ class MethodDelegate(QStyledItemDelegate):
 
 
 class MethodCombo(QComboBox):
-    """The picker; paints its closed state as "● Name  Family · i of n"."""
+    """The picker; paints its closed state as "● Name  Family"."""
 
     def __init__(self, model: QStandardItemModel, parent=None):
         super().__init__(parent)
@@ -161,9 +161,8 @@ class MethodCombo(QComboBox):
         fm = p.fontMetrics()
         p.drawText(QRect(x, r.top(), r.right() - x, r.height()), Qt.AlignVCenter, name)
         x += fm.horizontalAdvance(name) + 8
-        if cat:
-            rows = self.family_rows()
-            extra = f"{cat} · {rows.index(i) + 1} of {len(rows)}" if i in rows else cat
+        if cat and cat != name:
+            extra = cat
             p.setFont(self.font())
             p.setPen(theme.color("muted"))
             extra = p.fontMetrics().elidedText(extra, Qt.ElideRight, max(0, r.right() - x))

@@ -96,7 +96,8 @@ class MainWindow(QMainWindow):
         self._refine.setInterval(60)
         self._refine.timeout.connect(self._check_refine)
         self.renderer.ready.connect(self._on_preview)
-        self.renderer.error.connect(lambda m: self.show_error("Render failed", m))
+        self.renderer.error.connect(lambda m: (self.toolbar.set_busy(False),
+                                               self.show_error("Render failed", m)))
         self.model.changed.connect(lambda _structural: self.schedule_render())
         self._loader: _Loader | None = None
 
@@ -113,7 +114,6 @@ class MainWindow(QMainWindow):
         self.top_bar.undo_clicked.connect(self.model.undo)
         self.top_bar.redo_clicked.connect(self.model.redo)
         self.top_bar.appearance_clicked.connect(lambda: self.show_appearance())
-        self.top_bar.about_clicked.connect(lambda: self.about())
         outer.addWidget(self.top_bar)
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -159,6 +159,7 @@ class MainWindow(QMainWindow):
         self._actions()
         self.model.changed.connect(lambda _s: self._update_undo())
         self._update_undo()
+        self._saved_stack = self._stack_state()     # to ask before quitting with changes
         QApplication.instance().installEventFilter(self)
 
     # -- actions and shortcuts ------------------------------------------------
@@ -194,6 +195,7 @@ class MainWindow(QMainWindow):
         self.top_bar.menu.addSeparator()
         self.full_screen_action = act("Full-screen preview", "F11", self.toggle_full_screen)
         act("Appearance…", None, lambda: self.show_appearance())
+        act("Keyboard shortcuts…", None, lambda: self.show_shortcuts())
         act("About Effects Engine", None, lambda: self.about())
         self.top_bar.menu.addSeparator()
         act("Quit", "Ctrl+Q", self.close)
@@ -205,6 +207,12 @@ class MainWindow(QMainWindow):
         self.leave_full_screen_action = act("Leave full screen", "Esc",
                                             lambda: self.toggle_full_screen(False), menu=False)
         self.leave_full_screen_action.setEnabled(False)
+        from .shortcuts import open_guide
+        help_menu = self.top_bar.help_menu
+        help_menu.addAction("Keyboard shortcuts…", lambda: self.show_shortcuts())
+        help_menu.addAction("User guide", open_guide)
+        help_menu.addSeparator()
+        help_menu.addAction("About Effects Engine", lambda: self.about())
 
     def _space(self):
         if not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
@@ -267,14 +275,42 @@ class MainWindow(QMainWindow):
         if anim or self.playback.src is None:
             self.playback.set_animate(anim)
         self.stack_path = Path(path)
+        self._saved_stack = self._stack_state()
         self.statusBar().showMessage(f"Opened stack {Path(path).name}", 6000)
         return True
 
-    def save_stack_dialog(self):
+    def save_stack_dialog(self) -> bool:
         start = str(self.stack_path or Path.home() / "stack.json")
         path, _ = QFileDialog.getSaveFileName(self, "Save stack", start, STACK_FILTER)
-        if path:
-            self.save_stack(path)
+        return bool(path) and self.save_stack(path)
+
+    def _stack_state(self) -> dict:
+        """The stack as a stack file would save it."""
+        return self.playback.settings(self.model.snapshot())
+
+    def stack_changed(self) -> bool:
+        """True when the stack differs from the last one opened or saved."""
+        return self._stack_state() != self._saved_stack
+
+    def _confirm_quit(self) -> bool:
+        """Ask to save a changed stack before quitting; False cancels the quit."""
+        if self.headless or not self.stack_changed():
+            return True
+        box = QMessageBox(QMessageBox.Question, "Save your effect stack?",
+                          "Your effect layers have changed since they were last saved. "
+                          "Save them as a stack file before quitting?", parent=self)
+        save = box.addButton("Save stack…", QMessageBox.AcceptRole)
+        box.addButton("Quit without saving", QMessageBox.DestructiveRole)
+        cancel = box.addButton(QMessageBox.Cancel)
+        box.setDefaultButton(save)
+        box.setEscapeButton(cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is cancel:
+            return False
+        if clicked is save:
+            return self.save_stack_dialog()
+        return True
 
     def save_stack(self, path) -> bool:
         try:
@@ -283,6 +319,7 @@ class MainWindow(QMainWindow):
             self.show_error("Could not save stack", str(e))
             return False
         self.stack_path = Path(path)
+        self._saved_stack = self._stack_state()
         self.statusBar().showMessage(f"Saved stack {Path(path).name}", 6000)
         return True
 
@@ -313,7 +350,7 @@ class MainWindow(QMainWindow):
         return dlg
 
     def add_effect(self, effect_id: str) -> str:
-        """Add `effect_id` as a new layer on top and open its card."""
+        """Add `effect_id` as the last layer (applied after the others) and open its card."""
         nid = self.model.add_layer(effect_id)
         self.layers_panel.open_card(nid)
         self.statusBar().showMessage(
@@ -341,6 +378,14 @@ class MainWindow(QMainWindow):
         from .about import AboutDialog
         dlg = AboutDialog(APP_NAME, self)
         if not self.headless:
+            dlg.exec()
+        return dlg
+
+    def show_shortcuts(self, show: bool = True):
+        """Every keyboard shortcut; returns the dialog."""
+        from .shortcuts import ShortcutsDialog
+        dlg = ShortcutsDialog(self.actions(), self)
+        if show and not self.headless:
             dlg.exec()
         return dlg
 
@@ -492,6 +537,7 @@ class MainWindow(QMainWindow):
         self.source = self.source_name = self.source_path = self.preview = None
         self.playback.reset()
         self.canvas.clear()
+        self.toolbar.set_busy(False)
         self.layers_panel.set_thumbnail(None)
         self.toggle_full_screen(False)
         self.top_bar.set_file(None)
@@ -522,6 +568,7 @@ class MainWindow(QMainWindow):
             scale = draft_scale(self.source.shape, scale)
             self._refine.start()
         self.state_label.setText("Rendering…")
+        self.toolbar.set_busy(True)
         self.renderer.request(self.source, self.render_settings(), scale, immediate=immediate)
 
     def render_settings(self) -> dict:
@@ -542,10 +589,17 @@ class MainWindow(QMainWindow):
         self.top_bar.set_svg_enabled(engine.is_flat(img[::4, ::4]))
         h, w = self.source.shape[:2]
         self.canvas.set_image(img, (w, h))
-        kind = "Draft" if scale < self.preview_scale() - 1e-9 else "Preview"
+        if self.renderer.pending() == 0:
+            self.toolbar.set_busy(False)
+        draft = scale < self.preview_scale() - 1e-9
+        kind = "Quick preview" if draft else "Preview"
         self.state_label.setText(
-            f"{kind} {img.shape[1]} × {img.shape[0]} ({scale * 100:.0f}%) · "
-            f"{seconds:.2f} s" if self.renderer.pending() == 0 else "Rendering…")
+            f"{kind} at {scale * 100:.0f}% size · {seconds:.2f} s"
+            if self.renderer.pending() == 0 else "Rendering…")
+        self.state_label.setToolTip(
+            f"The preview is {img.shape[1]} × {img.shape[0]}, {scale * 100:.0f}% of the full "
+            f"{w} × {h}" + (" (a quicker, smaller one while you drag)" if draft else "")
+            + ". Export always renders at full size.")
 
     def wait_for_preview(self, timeout: float = 60.0) -> bool:
         """Process events until the latest preview has arrived (tests, smoke test)."""
@@ -653,6 +707,9 @@ class MainWindow(QMainWindow):
         return dlg
 
     def closeEvent(self, e):
+        if not self._confirm_quit():
+            e.ignore()
+            return
         app = QApplication.instance()
         if app is not None:
             app.removeEventFilter(self)

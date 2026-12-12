@@ -2,7 +2,8 @@
 (dither families, then effect families, with their colour and count), a grid
 of effects on the right, each with a preview on the sample picture, its name
 and one-line summary. Search looks through every family. Double-click an
-effect, or pick it and press Add, to put it on top of the layers.
+effect, or pick it and press Add, to add it as the last layer (applied after the
+others).
 
 Everything comes from the engine's registry: a new effect or family shows up
 here by itself (an unknown family gets one of the theme's card colours)."""
@@ -34,7 +35,7 @@ FAMILY_NOTES = {
     "Drawing": "Outlines and contours, like a pen drawing.",
     "ASCII / text": "Characters as pixels.",
     "Glitch dither": "Dithers that break on purpose.",
-    "Color": "Palettes, gradient maps and colour shifts.",
+    "Color": "Palettes, gradient maps and color shifts.",
     "Light": "Glow, bevel and vignette.",
     "Texture": "Blur, sharpen, grain, pixelate and edges.",
     "Signal": "CRT and VHS screens.",
@@ -52,11 +53,22 @@ def preview_settings(effect: dict, index: int) -> dict:
     return {"schema": 1, "seed": 1, "stack": [{"effect": effect["id"], "params": params}]}
 
 
+def preview_crop() -> tuple[np.ndarray, float]:
+    """A thumbnail-sized crop from the middle of the sample picture at twice
+    the zoom of the whole picture, so each rendered pixel is one thumbnail pixel
+    and the grain of a dither stays visible (shrinking a dither blurs it)."""
+    small, scale = small_copy(preview_image(), THUMB[0] * 2)
+    h, w = small.shape[:2]
+    tw, th = min(THUMB[0], w), min(THUMB[1], h)
+    x, y = (w - tw) // 2, (h - th) // 2
+    return np.ascontiguousarray(small[y:y + th, x:x + tw]), scale
+
+
 def render_preview(effect: dict, index: int) -> np.ndarray | None:
     with _LOCK:
         if effect["id"] in _CACHE:
             return _CACHE[effect["id"]]
-    small, scale = small_copy(preview_image(), THUMB[0])
+    small, scale = preview_crop()
     try:
         s = preview_settings(effect, index)
         try:
@@ -231,8 +243,8 @@ class AddEffectDialog(QDialog):
         body.addLayout(right, 1)
         lay.addLayout(body, 1)
         foot = QHBoxLayout()
-        self.hint = QLabel("Double-click an effect, or pick one and press Add, to put it on "
-                           "top of your layers.")
+        self.hint = QLabel("Double-click an effect, or pick one and press Add, to add it as "
+                           "the last layer (applied after the others).")
         self.hint.setObjectName("helpText")
         foot.addWidget(self.hint)
         foot.addStretch(1)

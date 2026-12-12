@@ -23,23 +23,23 @@ Requirements: 64-bit Windows 10 or 11, 4 GB RAM (8 GB or more for photos above 2
 
 ## The window
 
-The app opens maximized. On Windows 11 its title bar takes the theme's colours.
+The app opens maximized. On Windows 11 its title bar takes the theme's colors.
 
-- **Top bar**: ☰ menu (every command and its shortcut), **Open**, the open file with its size (✕ closes it), undo and redo. On the right: **Animate**, **Copy** (the full-size result to the clipboard), the export format, ☀ export options, **Save**, 🎨 **Appearance** (themes) and **?** (About).
+- **Top bar**: ☰ menu (every command and its shortcut), **Open**, the open file with its size (✕ closes it), undo and redo. On the right: **Animate**, **Copy** (the full-size result to the clipboard), the export format, export options (sliders icon), **Export**, 🎨 **Appearance** (themes) and **?** (Help: keyboard shortcuts, this guide, About).
 - **Picture** (left): the preview on neutral grey. Drop an image on it, paste one (Ctrl+V), or click **Open**; a slim bar shows while a big file or video opens. The floating toolbar at the bottom has the pixel inspector, show original (or hold `\`), split view, zoom (click the % for 1:1), **Fit** and full screen (F11).
 - **Right column**:
-  - Four tiles: **Add effect** (a browser of every effect, with previews, by family; search finds any of them), **Presets** (opens the Presets window), **Randomize** (shuffle the active layer's settings, colours or method) and **Variations** (four random takes on the active layer, in a 2 × 2 grid; every take is different, and each opening rolls new ones). *Random colors* picks a library palette or gradient, or makes up a new palette, and matches it by brightness so the new colours show on any picture.
-  - **Effect layers**, top to bottom. **Source** comes first: the photo's tone and colour before every layer (levels, gamma, brightness, contrast, shadows/midtones/highlights, hue, saturation, invert). Then one card per layer, coloured by its family. A card's header shows its blend mode and strength, and has show/hide, duplicate, remove and open/close. Click a card's name to open or close it; several can be open at once. Drag the ⠿ grip to move a layer up or down: the card fades and a line shows where it will land.
+  - A row of four buttons: **Add effect** (a browser of every effect, with previews, by family; search finds any of them), **Presets** (opens the Presets window), **Randomize ▾** (a menu: shuffle the active layer's settings, colors or method) and **Variations** (four random takes on the active layer, in a 2 × 2 grid; every take is different, and each opening rolls new ones). *Random colors* picks a library palette or gradient, or makes up a new palette, and matches it by brightness so the new colors show on any picture.
+  - **Effect layers**, top to bottom. **Source** comes first: the photo's tone and color before every layer (levels, gamma, brightness, contrast, shadows/midtones/highlights, hue, saturation, invert). Then one card per layer, colored by its family. A card's header shows its blend mode and strength, and has show/hide, duplicate, remove (the bin; Ctrl+Z brings the layer back) and open/close. Click a card's name to open or close it; several can be open at once. Drag the ⠿ grip to move a layer up or down: the card fades and a line shows where it will land.
   - An open card holds everything about its layer: the **effect picker** (switch to another effect; ‹ › step through the family), the dice (shuffle; its arrow has Random colors, Random method and Variations…), the effect's own settings, and **Blend** (layer style and strength).
-- **Sliders**: the preview follows a slider while you drag it. Click one, then use ← → for one step, Shift + ← → for ten, Home / End for the ends (the slider's tooltip reminds you). Hold Shift while dragging to move slowly. The mouse wheel only changes a slider you have clicked, and never changes a dropdown (open the dropdown to pick), so scrolling the column never changes a setting.
-- **Presets window**: ready-made looks (print, riso, CRT, VHS, terminal text, glow …) shown on the same sample picture, with search and category pills. Click one to try it on your picture; **Done** (or a double-click) keeps it and closes the window, Ctrl+Z goes back. **Save current…**, **Import…**, **Export…** and **Delete** are for your own.
-- **Appearance**: seven themes (Dusk, Graphite, Paper, Midnight, Forest, Rose, Vivid). A theme changes every colour of the app, the layer cards included; the area around the picture stays neutral grey. **Customize colours…** opens the theme editor: change any app colour or layer-card colour, try the quick sets (Brighter, Softer, One colour, Shuffle), then **Save theme**. Themes can be imported and exported as .json files. The editor fits the screen: its colour lists scroll, and you can resize it from the corner.
+- **Sliders**: the preview follows a slider while you drag it. Click one, then use ← → for one step, Shift + ← → for ten, Home / End for the ends (the slider's tooltip reminds you). Hold Shift while dragging to move slowly. Click a slider's value to type an exact number (Enter keeps it, Esc cancels); double-click the value to reset it. A value shows in the accent color while it differs from the default. The mouse wheel only changes a slider you have clicked, and never changes a dropdown (open the dropdown to pick), so scrolling the column never changes a setting.
+- **Presets window**: ready-made looks (print, riso, CRT, VHS, terminal text, glow …) shown on the same sample picture, with search and category pills. Click one to try it on your picture; **Done** (or a double-click) keeps it and closes the window; **Cancel** (or Esc) puts back the layers you had when the window opened. **Save current…**, **Import…**, **Export…** and **Delete** are for your own.
+- **Appearance**: seven themes (Dusk, Graphite, Paper, Midnight, Forest, Rose, Vivid). A theme changes every color of the app, the layer cards included; the area around the picture stays neutral grey. **Customize colors…** opens the theme editor: change any app color or layer-card color, try the quick sets (Brighter, Softer, One color, Shuffle), then **Save theme**. Themes can be imported and exported as .json files. The editor fits the screen: its color lists scroll, and you can resize it from the corner.
 
 ## Effect families
 
 Dither methods are grouped as **Error diffusion**, **Noise & space-filling**, **Ordered & threshold**, **Pattern**, **Halftone**, **Lines & modulation**, **Drawing**, **ASCII / text** and **Glitch dither**. The other effects are **Color**, **Light**, **Texture**, **Signal**, **Glitch** and **Time** (video).
 
-**Color ranges**: with a palette and *Match: By brightness*, the *Color ranges* bar under the palette sets how much of the dark-to-light range each colour takes. Drag a divider; double-click the bar to share the range evenly again.
+**Color ranges**: with a palette and *Match: By brightness*, the *Color ranges* bar under the palette sets how much of the dark-to-light range each color takes. Drag a divider; double-click the bar to share the range evenly again.
 
 **Halftone** dots: *Dot frequency* is how many dots fit across the picture. Fewer dots are bigger, so their *Dot shape* (round, square, ellipse, diamond) is easy to see; many dots give a fine print look. Shapes stay upright whatever the screen angle.
 
@@ -60,7 +60,7 @@ Dither methods are grouped as **Error diffusion**, **Noise & space-filling**, **
 
 ## Export
 
-**Save** (Ctrl+S) renders the full-resolution image. Formats: PNG, JPG, WebP, BMP, TIFF, and SVG for flat-color results (dithers with a palette). ⚙ **Export options** sets quality, PNG bit depth, DPI, an integer upscale (×1–×8, keeps dots crisp) and a transparent background.
+**Export** (Ctrl+S) renders the full-resolution image. Formats: PNG, JPG, WebP, BMP, TIFF, and SVG for flat-color results (dithers with a palette). **Export options** (the sliders icon) sets quality, PNG bit depth, DPI, an integer upscale (×1–×8, keeps dots crisp) and a transparent background.
 
 **Batch export** (Ctrl+B) applies the current stack to a folder of images.
 
@@ -71,7 +71,7 @@ Dither methods are grouped as **Error diffusion**, **Noise & space-filling**, **
 - **Animate** (top bar) makes a still picture move: set **Frames** in one loop and **fps**. **Motion…** picks settings that move through the loop: *Wave* goes from Start to End and back, *Ramp* goes from Start to End (seamless when both ends look the same, such as Hue −180 to 180). Line methods with **Flow** set (Wave Scanlines, Wavy Lines, Rings, Spiral) also slide by one line per loop. Loops are seamless: the frame after the last one is the first.
 - **Stable noise / Moving noise**: with Stable, grain, noise and glitches stay put from frame to frame; with Moving they change every frame.
 - **Export animation** (playback bar): an **Animated GIF…** (keeps each frame's duration and the loop setting; one palette for the whole GIF, or *a palette per frame* for changing pictures) or a **PNG sequence…** (one file per frame in a new folder). *Half size* renders smaller. The progress window has **Cancel**, which leaves no half-written files.
-- **Save** writes the frame on screen. Stack files keep the animation settings.
+- **Export** writes the frame on screen. Stack files keep the animation settings.
 - Only the frame on screen is rendered, so a heavy stack plays slower than its fps in the window; the exported GIF has the right timing.
 - GIFs have at most 256 colors per frame. A dither with a palette keeps its exact colors; photos are reduced to 256. Frames that are exactly the same as the one before are stored once (they play the same).
 

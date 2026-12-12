@@ -109,8 +109,8 @@ class AppearanceDialog(QDialog):
         title = QLabel("Appearance")
         title.setObjectName("dialogTitle")
         lay.addWidget(title)
-        note = QLabel("Pick a theme. A theme changes every colour in the app, including the "
-                      "effect layer cards. Customize colours… lets you change any colour and "
+        note = QLabel("Pick a theme. A theme changes every color in the app, including the "
+                      "effect layer cards. Customize colors… lets you change any color and "
                       "save your own. The area around your image always stays neutral grey, "
                       "so a theme never changes how your picture looks.")
         note.setObjectName("helpText")
@@ -127,7 +127,7 @@ class AppearanceDialog(QDialog):
         self.scroll.setMinimumSize(720, 520)
         lay.addWidget(self.scroll, 1)
         foot = QHBoxLayout()
-        custom = QPushButton("Customize colours…")
+        custom = QPushButton("Customize colors…")
         custom.setObjectName("flatButton")
         custom.clicked.connect(lambda: self.edit_theme(self.chosen))
         foot.addWidget(custom)
@@ -307,7 +307,7 @@ class ThemeEditor(QDialog):
         qs = QHBoxLayout()
         qs.addWidget(QLabel("Quick set"))
         for text, mode in (("As set", "reset"), ("Brighter", "brighter"), ("Softer", "softer"),
-                           ("One colour", "one"), ("Shuffle", "shuffle")):
+                           ("One color", "one"), ("Shuffle", "shuffle")):
             b = QPushButton(text)
             b.setObjectName("segment")
             b.clicked.connect(lambda _=False, m=mode: self.quick(m))

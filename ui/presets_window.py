@@ -16,6 +16,9 @@ class PresetsWindow(QDialog):
         self.setWindowFlag(Qt.WindowContextHelpButtonHint, False)
         self.setModal(False)
         self.resize(1040, 640)
+        self.model = model
+        self._before = None              # the stack when the window opened
+        self._tried = False              # a look was applied since then
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 20)
         lay.setSpacing(12)
@@ -31,12 +34,18 @@ class PresetsWindow(QDialog):
         self.tab = PresetsTab(model)
         lay.addWidget(self.tab, 1)
         # Clicking a look already applies it; Done (or a double-click) keeps it
-        # and closes the window. Ctrl+Z in the main window goes back.
+        # and closes the window; Cancel (Esc, or closing the window) puts back
+        # the stack it had when the window opened.
+        self.tab.applied.connect(lambda _pid: setattr(self, "_tried", True))
         foot = QHBoxLayout()
-        note = QLabel("Click a look to try it on your picture. Double-click or Done keeps it; "
-                      "Ctrl+Z goes back.")
+        note = QLabel("Click a look to try it on your picture. Done (or a double-click) keeps "
+                      "it; Cancel goes back.")
         note.setObjectName("helpText")
         foot.addWidget(note, 1)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setToolTip("Put back the layers you had when this window opened")
+        self.cancel_button.clicked.connect(self.reject)
+        foot.addWidget(self.cancel_button)
         self.done_button = QPushButton("Done")
         self.done_button.setObjectName("primaryButton")
         self.done_button.setDefault(True)
@@ -44,3 +53,20 @@ class PresetsWindow(QDialog):
         foot.addWidget(self.done_button)
         lay.addLayout(foot)
         self.tab.list.itemDoubleClicked.connect(lambda _it: self.accept())
+
+    def showEvent(self, e):
+        if not e.spontaneous():
+            self._before = self.model.snapshot()
+            self._tried = False
+        super().showEvent(e)
+
+    def reject(self):
+        """Cancel: put back the stack from when the window opened (one undo step)."""
+        if self._tried and self._before is not None and self.model.snapshot() != self._before:
+            self.model.set_settings(self._before)
+        self._before, self._tried = None, False
+        super().reject()
+
+    def accept(self):
+        self._before, self._tried = None, False
+        super().accept()

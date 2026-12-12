@@ -55,7 +55,7 @@ Get the app from the **[Releases page](https://github.com/Pratyushm982/photo-edi
 
 <img src="docs/images/presets.png" width="100%" alt="Presets window with a grid of looks applied to the moon photo">
 
-**4. Save.** **Save** renders the full-resolution image, **Copy** puts it on the clipboard, and **Batch export** runs the same stack over a whole folder.
+**4. Export.** **Export** renders the full-resolution image, **Copy** puts it on the clipboard, and **Batch export** runs the same stack over a whole folder.
 
 **5. Make it yours.** **Appearance** has seven themes, and you can build and save your own. The area around the picture always stays neutral grey, so a theme never changes how your image looks.
 
@@ -68,10 +68,10 @@ Every button, slider and shortcut is explained in the **[user guide](docs/USER_G
 | Area | What's included |
 |---|---|
 | **Dithering** (63 methods) | Error diffusion (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Ostromoukhov and more), noise and space-filling (blue noise, Riemersma, dot diffusion, Direct Binary Search), ordered and threshold (Bayer, clustered dot), patterns, halftone (AM, CMYK, riso, shape dither), lines and modulation, drawing, ASCII, glitch dithers |
-| **Colour** | Ink and paper, palettes taken from the picture, from another image, from a gradient or from the built-in library; colour ranges you can drag; gradient maps |
+| **Color** | Ink and paper, palettes taken from the picture, from another image, from a gradient or from the built-in library; color ranges you can drag; gradient maps |
 | **Effects** (22) | Glow and bloom, chromatic aberration, CRT, VHS, pixel sort, grain, blur, edges, bevel, vignette, pixelate and more |
 | **Layers** | An ordered stack with 14 blend modes, per-layer strength, show/hide, undo/redo, and stack files you can save and reopen |
-| **Export** | PNG, JPG, WebP, BMP, TIFF, plus SVG for flat-colour results. Integer upscale that keeps dots crisp, transparent background, DPI |
+| **Export** | PNG, JPG, WebP, BMP, TIFF, plus SVG for flat-color results. Integer upscale that keeps dots crisp, transparent background, DPI |
 | **Motion** | Animated GIFs, numbered image sequences, video (MP4, MOV, WebM, MKV, AVI), seamless loops from a still picture, and time effects such as trails, afterglow, strobe and datamosh. Export to GIF, PNG frames or H.264 MP4 with sound |
 
 ## ⚙ How it works
@@ -184,7 +184,7 @@ The code is our own, but several methods come from published research and open d
 - **Error-diffusion kernels**: the published Floyd–Steinberg, Jarvis–Judice–Ninke, Stucki, Burkes, Sierra, Stevenson–Arce and Atkinson kernels. The Diagonal, Kist, Pigeon, Shiau–Fan, Xot, 2-D and "false" Floyd–Steinberg tables follow the data published with the open-source [libdither](https://github.com/robertkist/libdither) library (data only).
 - **Ostromoukhov**: V. Ostromoukhov, *A Simple and Efficient Error-Diffusion Algorithm*, SIGGRAPH 2001 (variable-coefficient table).
 - **Direct Binary Search**: M. Analoui and J. Allebach. **Dot diffusion**: D. Knuth. **Riemersma dithering** along a Hilbert curve.
-- **Colour**: the [Oklab](https://bottosson.github.io/posts/oklab/) colour space by Björn Ottosson for perceptual colour matching; median cut, k-means and Xiaolin Wu's quantizer for extracting palettes.
+- **Color**: the [Oklab](https://bottosson.github.io/posts/oklab/) color space by Björn Ottosson for perceptual color matching; median cut, k-means and Xiaolin Wu's quantizer for extracting palettes.
 - **Fonts** (SIL Open Font License): [Inter](https://github.com/rsms/inter), [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
 - **Sample picture**: the full-moon photo used in previews and tests is from [Unsplash](https://unsplash.com/photos/full-moon-photography-uIf6H1or1nE) (Unsplash License).
 

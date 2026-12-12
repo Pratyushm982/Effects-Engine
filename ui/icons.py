@@ -49,6 +49,11 @@ def _draw(name: str, p: QPainter, c: QColor) -> None:
             a = i * math.pi / 4
             p.drawLine(P(12 + 6 * math.cos(a), 12 + 6 * math.sin(a)),
                        P(12 + 8.5 * math.cos(a), 12 + 8.5 * math.sin(a)))
+    elif name == "sliders":
+        for y, x in ((7, 15), (12, 9), (17, 13)):
+            p.drawLine(P(4.5, y), P(x - 2.2, y))
+            p.drawLine(P(x + 2.2, y), P(19.5, y))
+            p.drawEllipse(P(x, y), 2.2, 2.2)
     elif name == "palette":
         path = QPainterPath()
         path.moveTo(P(12, 3.5))
@@ -99,6 +104,12 @@ def _draw(name: str, p: QPainter, c: QColor) -> None:
     elif name == "duplicate":
         p.drawRoundedRect(QRectF(8.5, 8.5, 11, 11), 2.5, 2.5)
         p.drawPolyline([P(15.5, 5.5), P(15.5, 5), P(6, 5), P(5, 6), P(5, 15.5)])
+    elif name == "trash":
+        p.drawLine(P(4.5, 7), P(19.5, 7))
+        p.drawPolyline([P(9.5, 7), P(9.5, 4.5), P(14.5, 4.5), P(14.5, 7)])
+        p.drawPolyline([P(6.5, 7), P(7.5, 19.5), P(16.5, 19.5), P(17.5, 7)])
+        p.drawLine(P(10.5, 10.5), P(10.5, 16.5))
+        p.drawLine(P(13.5, 10.5), P(13.5, 16.5))
     elif name == "close":
         p.drawLine(P(6.5, 6.5), P(17.5, 17.5))
         p.drawLine(P(17.5, 6.5), P(6.5, 17.5))

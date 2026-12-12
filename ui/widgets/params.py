@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QColorDialog, QComboBox, QGridLayout,
+from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDialog, QComboBox, QGridLayout,
                                QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPushButton,
                                QSizePolicy, QSlider, QSpinBox, QStyle, QStyleOptionSlider,
@@ -168,10 +168,27 @@ class JumpSlider(QSlider):
         super().mousePressEvent(e)
 
 
+class _ValueEdit(QLineEdit):
+    """The box a slider's value turns into when clicked: Enter (or clicking
+    away) keeps the typed number, Esc cancels."""
+
+    cancelled = Signal()
+
+    def keyPressEvent(self, e):
+        if e.key() == Qt.Key_Escape:
+            self.cancelled.emit()
+            return
+        super().keyPressEvent(e)
+
+
 @register("float")
 class SliderWidget(ParamWidget):
-    """Slider with the value shown on the header line. Double-click the value
-    to reset to the default."""
+    """Slider with the value shown on the header line. Click the value to type
+    an exact number; double-click it to reset to the default. The value is
+    shown in the accent colour while it differs from the default.
+
+    `display_scale` (UI-only spec key) shows the value multiplied, e.g. 100 to
+    show a 0–1 strength as a percentage."""
 
     def __init__(self, spec, parent=None):
         super().__init__(spec, parent)
@@ -180,12 +197,26 @@ class SliderWidget(ParamWidget):
         self.is_int = spec["type"] == "int"
         self.n = max(1, int(round((self.vmax - self.vmin) / self.step)))
         self.decimals = 0 if self.step >= 1 else max(0, -int(math.floor(math.log10(self.step))))
+        self.scale = float(spec.get("display_scale", 1))
+        shown = self.step * self.scale
+        self.shown_decimals = 0 if self.is_int or shown >= 1 else \
+            max(0, -int(math.floor(math.log10(shown))))
         self.unit = spec.get("unit", "")
 
         self.value_label = QLabel()
         self.value_label.setObjectName("paramValue")
-        self.value_label.mouseDoubleClickEvent = lambda e: self._reset()
-        self.value_label.setToolTip("Double-click to reset")
+        self.value_label.setCursor(Qt.IBeamCursor)
+        self.value_label.mouseReleaseEvent = self._value_clicked
+        self.value_label.mouseDoubleClickEvent = self._value_double_clicked
+        self.value_label.setToolTip("Click to type a value · double-click to reset")
+        self._double = False
+        self.editor = _ValueEdit()
+        self.editor.setObjectName("valueEdit")
+        self.editor.setFixedWidth(VALUE_W)
+        self.editor.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.editor.hide()
+        self.editor.editingFinished.connect(self._commit_edit)
+        self.editor.cancelled.connect(lambda: self._close_edit())
         lay = _vbox(self)
         self.slider = JumpSlider(Qt.Horizontal)
         self.slider.setRange(0, self.n)
@@ -194,8 +225,56 @@ class SliderWidget(ParamWidget):
         self.slider.valueChanged.connect(self._moved)
         keys = "← → one step · Shift + ← → ten · Shift-drag for fine moves"
         self.slider.setToolTip(f"{spec['help']}\n{keys}" if spec.get("help") else keys)
-        lay.addLayout(_row(spec, self.slider, value_label=self.value_label))
+        row = _row(spec, self.slider, value_label=self.value_label)
+        row.addWidget(self.editor)
+        lay.addLayout(row)
         self.set_value(spec["default"])
+
+    # -- typing a value ------------------------------------------------------
+    def _value_clicked(self, e):
+        if e.button() == Qt.LeftButton:     # wait: a double-click resets instead
+            QTimer.singleShot(QApplication.doubleClickInterval(), self._maybe_edit)
+
+    def _value_double_clicked(self, _e):
+        self._double = True
+        self._reset()
+
+    def _maybe_edit(self):
+        if self._double:
+            self._double = False
+            return
+        self.open_editor()
+
+    def open_editor(self) -> None:
+        self.editor.setText(self._fmt(self._value))
+        self.value_label.hide()
+        self.editor.show()
+        self.editor.setFocus(Qt.MouseFocusReason)
+        self.editor.selectAll()
+
+    def _close_edit(self) -> None:
+        self.editor.blockSignals(True)
+        self.editor.hide()
+        self.editor.blockSignals(False)
+        self.value_label.show()
+
+    def _commit_edit(self) -> None:
+        if self.editor.isHidden():
+            return
+        text = self.editor.text().strip().rstrip(self.unit).strip().replace(",", ".")
+        self._close_edit()
+        try:
+            typed = float(text) / self.scale
+        except ValueError:
+            return                          # not a number: keep the old value
+        pos = max(0, min(self.n, self._to_pos(typed)))
+        v = self._to_value(pos)
+        if v != self._value:
+            self.set_value(v)
+            self.changed.emit(self._value)
+
+    def _fmt(self, v) -> str:
+        return str(int(v)) if self.is_int else f"{v * self.scale:.{self.shown_decimals}f}"
 
     def _to_value(self, pos: int):
         v = self.vmin + pos * self.step
@@ -206,8 +285,12 @@ class SliderWidget(ParamWidget):
         return int(round((float(v) - self.vmin) / self.step))
 
     def _show(self, v):
-        txt = f"{v:.{self.decimals}f}" if not self.is_int else str(int(v))
-        self.value_label.setText(txt + self.unit)
+        self.value_label.setText(self._fmt(v) + self.unit)
+        changed = "true" if v != self.spec["default"] else "false"
+        if self.value_label.property("changed") != changed:
+            self.value_label.setProperty("changed", changed)
+            self.value_label.style().unpolish(self.value_label)
+            self.value_label.style().polish(self.value_label)
 
     def _moved(self, pos):
         v = self._to_value(pos)

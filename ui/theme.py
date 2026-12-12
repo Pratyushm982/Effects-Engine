@@ -21,8 +21,9 @@ import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPalette
+from PySide6.QtWidgets import QWidget
 
 from engine.core.userdata import read_items, slug, user_dir, write_item
 
@@ -48,8 +49,6 @@ CATEGORY_KEYS = {"Tone": "tone", "Error diffusion": "errordiffusion",
                  "Drawing": "drawing", "ASCII / text": "ascii", "Glitch dither": "glitchdither",
                  "Color": "color", "Light": "light", "Texture": "texture", "Signal": "signal",
                  "Glitch": "glitch", "Time": "time"}
-# the four shortcut tiles take these card colours
-TILE_KEYS = {"add": "ordered", "presets": "halftone", "randomize": "tone", "variations": "lines"}
 
 
 def family_key(category: str) -> str:
@@ -325,9 +324,31 @@ def mono_font(size: float = 9) -> QFont:
     return ui_font(size, QFont.Normal, MONO_FONT)
 
 
+class FocusMarker(QObject):
+    """Marks the widget that got focus from the keyboard (Tab / Shift+Tab) with
+    the `kbfocus` property, so the stylesheet draws a focus ring only then (a
+    mouse click never shows one)."""
+
+    KEYBOARD = (Qt.TabFocusReason, Qt.BacktabFocusReason)
+
+    def eventFilter(self, obj, ev):
+        t = ev.type()
+        if t in (QEvent.FocusIn, QEvent.FocusOut) and isinstance(obj, QWidget):
+            on = t == QEvent.FocusIn and ev.reason() in self.KEYBOARD
+            if (obj.property("kbfocus") == "true") != on:
+                obj.setProperty("kbfocus", "true" if on else "false")
+                obj.style().unpolish(obj)
+                obj.style().polish(obj)
+                obj.update()
+        return False
+
+
 def apply(app, theme: Theme, remember: bool = False) -> None:
     """Make `theme` the app's theme: palette, stylesheet and painted widgets."""
     from . import icons
+    if getattr(app, "_focus_marker", None) is None:
+        app._focus_marker = FocusMarker(app)
+        app.installEventFilter(app._focus_marker)
     manager.theme = theme
     icons.clear_cache()
     app.setFont(ui_font())
@@ -399,7 +420,7 @@ QToolButton#tile:pressed {{ padding-top: 11px; }}
 #cardHeader[open="false"] {{ border-bottom-left-radius: 9px; border-bottom-right-radius: 9px; }}
 #cardHeader QLabel, #cardHeader QToolButton {{ color: {t['on']}; background: transparent;
                border: none; }}
-#cardHeader QToolButton {{ padding: 2px; border-radius: 6px; }}
+#cardHeader QToolButton {{ padding: 6px; border-radius: 8px; }}
 #cardHeader QToolButton:hover {{ background: {_rgba(t['on'], 0.12)}; }}
 #cardHeaderText {{ font-size: 12px; }}
 #cardHeader #movingChip {{ background: {t['on']}; color: {t['accent']};
@@ -501,6 +522,8 @@ QToolButton#playButton {{ background: {t['accent']}; border: none; border-radius
 QProgressBar {{ background: {t['inset']}; border: none; border-radius: 3px; max-height: 6px;
                text-align: center; color: transparent; }}
 QProgressBar::chunk {{ background: {t['accent']}; border-radius: 3px; }}
+QProgressBar#renderBusy {{ border-radius: 2px; max-height: 4px; }}
+QProgressBar#renderBusy::chunk {{ border-radius: 2px; }}
 QStatusBar {{ background: {t['bg']}; color: {t['muted']}; border-top: 1px solid {t['line']}; }}
 QStatusBar QLabel {{ color: {t['muted']}; }}
 QStatusBar::item {{ border: none; }}
@@ -541,5 +564,28 @@ QTabBar::tab:selected {{ color: {t['text']}; border-bottom: 2px solid {t['accent
                text-align: left; padding: 4px 8px; }}
 #colorRow:checked {{ border-color: {t['accent']}; }}
 #sideLabel {{ color: {t['muted']}; font-size: 10px; font-weight: 600; }}
+
+#paramValue[changed="true"] {{ color: {t['accent']}; }}
+QLineEdit#valueEdit {{ min-height: 20px; padding: 0 4px; border-radius: 6px;
+               font-family: "JetBrains Mono", Consolas, monospace; font-size: 11px; }}
+QPushButton[kbfocus="true"], QToolButton[kbfocus="true"], QComboBox[kbfocus="true"],
+QPushButton#segment[kbfocus="true"], QToolButton#swatch[kbfocus="true"],
+QToolButton#smallButton[kbfocus="true"], QToolButton#stepButton[kbfocus="true"] {{
+               border-color: {t['accent']}; }}
+QPushButton#primaryButton[kbfocus="true"], QToolButton#primaryTool[kbfocus="true"],
+QPushButton#segment[kbfocus="true"]:checked {{ border-color: {t['text']}; }}
+QToolButton#iconButton[kbfocus="true"], QToolButton#toolButton[kbfocus="true"] {{
+               border: 1px solid {t['accent']}; padding: 4px; }}
+QPushButton#flatButton[kbfocus="true"], QToolButton#flatButton[kbfocus="true"] {{
+               border: 1px solid {t['accent']}; padding: 5px 7px; }}
+QToolButton#diceButton[kbfocus="true"] {{ border: 1px solid {t['accent']};
+               padding: 4px 17px 4px 4px; }}
+QToolButton#addEffect[kbfocus="true"] {{ border: 1px solid {t['accent']}; padding: 3px 5px; }}
+QToolButton#removeButton[kbfocus="true"], QToolButton#resetButton[kbfocus="true"] {{
+               border: 1px solid {t['accent']}; padding: 1px 3px; }}
+#cardHeader QToolButton[kbfocus="true"] {{ border: 1px solid {t['on']}; padding: 5px; }}
+#canvasToolbar QToolButton[kbfocus="true"] {{ border: 1px solid {t['accent']}; padding: 3px 6px; }}
+#familyRow[kbfocus="true"] {{ border: 1px solid {t['accent']}; padding: 6px 9px; }}
+QCheckBox[kbfocus="true"] {{ color: {t['accent']}; }}
 """
     return s + fam

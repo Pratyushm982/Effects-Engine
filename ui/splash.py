@@ -101,7 +101,7 @@ class Splash(QWidget):
         p.setFont(theme.ui_font(10))
         p.setPen(QColor(t["text2"]))
         p.drawText(QRectF(40, 158, 520, 24), Qt.AlignLeft | Qt.AlignVCenter,
-                   "Dither, colour and glitch effects for images and video")
+                   "Dither, color and glitch effects for images and video")
         p.setFont(theme.ui_font(10, QFont.Medium))
         p.setPen(QColor(t["text"]))
         dots = "." * (1 + (self._dots // 8) % 4)

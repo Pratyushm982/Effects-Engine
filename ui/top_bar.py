@@ -1,7 +1,7 @@
 """The bar across the top of the window (Phase 16, D50):
 
 ☰ menu · logo · Effects Engine · Open · file chip (name, size, ✕) · undo · redo
-… Animate · Copy · format · export options · Save · Appearance · About
+… Animate · Copy · format · export options · Export · Appearance · Help (?)
 """
 from __future__ import annotations
 
@@ -31,7 +31,6 @@ class TopBar(QFrame):
     undo_clicked = Signal()
     redo_clicked = Signal()
     appearance_clicked = Signal()
-    about_clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -106,22 +105,24 @@ class TopBar(QFrame):
         self.format.setToolTip("Export format")
         self.format.setMinimumWidth(96)
         lay.addWidget(self.format)
-        self.options_button = self._icon("sun", "Export options (quality, bit depth, DPI, "
+        self.options_button = self._icon("sliders", "Export options (quality, bit depth, DPI, "
                                          "upscale, transparent background …)")
         self.options_button.clicked.connect(self.options_clicked)
         lay.addWidget(self.options_button)
-        self.save_button = QPushButton("Save")
+        self.save_button = QPushButton("Export")
         self.save_button.setObjectName("primaryButton")
         self.save_button.setToolTip("Export at full resolution (Ctrl+S)")
         self.save_button.clicked.connect(self.save_clicked)
         lay.addWidget(self.save_button)
         lay.addSpacing(4)
-        self.appearance_button = self._icon("palette", "Appearance: themes and colours")
+        self.appearance_button = self._icon("palette", "Appearance: themes and colors")
         self.appearance_button.clicked.connect(self.appearance_clicked)
         lay.addWidget(self.appearance_button)
-        self.about_button = self._icon("help", "About Effects Engine")
-        self.about_button.clicked.connect(self.about_clicked)
-        lay.addWidget(self.about_button)
+        self.help_button = self._icon("help", "Help: keyboard shortcuts, user guide, About")
+        self.help_button.setPopupMode(QToolButton.InstantPopup)
+        self.help_menu = QMenu(self)               # filled by the main window
+        self.help_button.setMenu(self.help_menu)
+        lay.addWidget(self.help_button)
         theme.manager.changed.connect(lambda _t: self.refresh_icons())
         self.set_file(None)
 
