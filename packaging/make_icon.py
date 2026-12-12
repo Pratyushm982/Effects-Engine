@@ -1,40 +1,60 @@
-"""Draw our own E² app mark (no font: plain shapes) and save it as
-ui/resources/e2.ico (16-256 px) and ui/resources/e2.png (256 px).
+"""Draw the E² app mark and save it as ui/resources/e2.ico (16-256 px) and
+ui/resources/e2.png (256 px).
+
+The mark: the project owner's E (packaging/e2_letter.png, a white-on-black shape mask) in dark ink,
+slightly see-through with soft edges, on a lime squircle tile with a smooth top-to-bottom
+gradient, a brighter rim and a fine grain.
 
     .\\.venv\\Scripts\\python packaging\\make_icon.py
 """
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+import cv2
+import numpy as np
+from PIL import Image
 
-OUT = Path(__file__).resolve().parents[1] / "ui" / "resources"
-BG = (26, 27, 32, 255)          # the app's window color
-ACCENT = (255, 122, 69, 255)    # the app's accent
-INK = (242, 242, 245, 255)
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parents[0] / "ui" / "resources"
+LETTER = HERE / "e2_letter.png"
+
+TOP, BOTTOM, RIM, INK = "#e8ff3c", "#c2f224", "#f4ff7a", "#0c0c10"
+
+
+def _rgb(h: str) -> np.ndarray:
+    return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32)
+
+
+def _mix(img: np.ndarray, col: str, w: np.ndarray) -> np.ndarray:
+    return img * (1 - w[..., None]) + _rgb(col) * w[..., None]
 
 
 def draw_mark(size: int = 1024) -> Image.Image:
-    s = size / 256.0
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([8 * s, 8 * s, 248 * s, 248 * s], radius=52 * s, fill=BG,
-                        outline=ACCENT, width=round(10 * s))
-    # "E": a spine and three arms
-    x0, y0, y1, t = 54 * s, 62 * s, 194 * s, 28 * s
-    d.rectangle([x0, y0, x0 + t, y1], fill=INK)
-    d.rectangle([x0, y0, x0 + 104 * s, y0 + t], fill=INK)
-    d.rectangle([x0, (y0 + y1) / 2 - t / 2, x0 + 86 * s, (y0 + y1) / 2 + t / 2], fill=INK)
-    d.rectangle([x0, y1 - t, x0 + 104 * s, y1], fill=INK)
-    # superscript "2": an upper arc, a diagonal and a base bar
-    w = round(16 * s)
-    cx, cy, r = 186 * s, 82 * s, 24 * s
-    d.arc([cx - r, cy - r, cx + r, cy + r], start=180, end=30, fill=ACCENT, width=w)
-    m = r - w / 2                   # Pillow draws the arc's width inside its box
-    jx, jy = cx + m * 0.866, cy + m * 0.5
-    d.line([(jx, jy), (cx - r + w / 2, 136 * s)], fill=ACCENT, width=w)
-    d.ellipse([jx - w / 2, jy - w / 2, jx + w / 2, jy + w / 2], fill=ACCENT)
-    d.rectangle([cx - r - 6 * s, 132 * s, cx + r + 6 * s, 132 * s + w], fill=ACCENT)
-    return img
+    ts = round(size * 0.94)                       # the tile, with a small transparent margin
+    y, x = np.mgrid[0:ts, 0:ts].astype(np.float32) / ts
+    u, v = np.abs((x + .5 / ts) * 2 - 1), np.abs((y + .5 / ts) * 2 - 1)
+    dist = (u ** 5 + v ** 5) ** (1 / 5)
+    shape = np.clip((1 - dist) * ts / 2 + .5, 0, 1)
+
+    img = _rgb(TOP) * (1 - y[..., None]) + _rgb(BOTTOM) * y[..., None]
+    img = _mix(img, RIM, np.clip((dist - .62) / .38, 0, 1) ** 2.2 * .5)
+    noise = np.random.default_rng(1).normal(0, 7, (ts, ts)).astype(np.float32)
+    img = np.clip(img + (noise * .7 + cv2.GaussianBlur(noise, (0, 0), .7) * .9)[..., None], 0, 255)
+
+    letter = cv2.imread(str(LETTER), cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+    lh = round(ts * 450 / 780)                    # letter height: 58% of the tile
+    letter = cv2.resize(letter, (round(letter.shape[1] * lh / letter.shape[0]), lh),
+                        interpolation=cv2.INTER_AREA)
+    m = np.zeros((ts, ts), np.float32)
+    oy, ox = (ts - lh) // 2, (ts - letter.shape[1]) // 2
+    m[oy:oy + lh, ox:ox + letter.shape[1]] = letter
+    soft = cv2.GaussianBlur(m, (0, 0), 6 * ts / 780)
+    img = _mix(img, INK, np.clip(m * .6 + soft * .4, 0, 1) * .82)
+
+    rgba = np.zeros((size, size, 4), np.uint8)
+    o = (size - ts) // 2
+    rgba[o:o + ts, o:o + ts, :3] = img.astype(np.uint8)
+    rgba[o:o + ts, o:o + ts, 3] = (shape * 255).astype(np.uint8)
+    return Image.fromarray(rgba, "RGBA")
 
 
 def main() -> None:

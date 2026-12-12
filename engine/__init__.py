@@ -54,11 +54,12 @@ def reverse_gradient(stops) -> list[list]:
     return reverse(stops)
 
 
-def split_cuts(cuts, parts: int) -> list[float]:
+def split_cuts(cuts, parts: int, spacing: str = "even") -> list[float]:
     """Cut points (0-100) of a `splits` param for `parts` parts: `cuts` when it
-    has parts-1 points, else an even split (what the effect renders with)."""
+    has parts-1 points, else the default split (what the effect renders with);
+    `spacing` is the param's schema "spacing"."""
     from .core.params import Splits
-    return Splits.cuts_for(list(cuts), parts)
+    return Splits.cuts_for(list(cuts), parts, spacing)
 
 
 def save_palette(name: str, colors: list[str]) -> str:

@@ -13,7 +13,9 @@ This creates:
 - `tests/test_my_effect.py`: runs the contract checks plus one behaviour test;
 - `tests/data/my_effect.json`: sample settings for the CLI.
 
-`--stage` decides the sidebar tab: `source` (tone before the dither), `dither`, or `effect` (after the dither). `--category` is the group in the picker.
+`--stage` decides where it runs: `source` (tone before the dither), `dither`, or `effect` (after the dither). `--category` is its family in **Add effect** and the effect picker.
+
+No UI code is needed. The layer card builds every control from the effect's `params` (sliders, chips, dropdowns, toggles, colours, palettes, gradients, range bars, text and file fields), and Add effect lists it with a preview. A new `--category` becomes a new family by itself and gets one of the theme's card colours; to give it its own colour, add it to `CATEGORY_KEYS` in `ui/theme.py` (and to `CATEGORY_ORDER` in `engine/core/registry.py` to place it in the list).
 
 ## 2. Write the effect
 
@@ -53,7 +55,7 @@ class MyEffect:
 .\.venv\Scripts\python -m pytest -q tests\test_my_effect.py tests\test_effect_contract.py
 ```
 ```powershell
-.\.venv\Scripts\python -m engine.cli render assets\test.jpg --settings tests\data\my_effect.json --out out\my_effect.png
+.\.venv\Scripts\python -m engine.cli render tests\data\sample.jpg --settings tests\data\my_effect.json --out out\my_effect.png
 ```
 
 The contract tests run automatically for every effect: defaults validate, output shape/dtype, no NaN, input not modified, alpha kept, same seed gives the same output, every param's min/max/options don't crash, a 0.5× preview has the same average color as full res, and a 512×512 render stays within the time budget.

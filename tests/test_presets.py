@@ -20,7 +20,7 @@ BUILTIN_IDS = sorted(p.stem for p in BUILTIN.glob("*.json"))
 
 @pytest.fixture(scope="module")
 def test_small():
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     import cv2
     h, w = img.shape[:2]
     f = 400 / max(h, w)
@@ -98,12 +98,12 @@ def test_preset_errors(tmp_path):
 def test_cli_preset(tmp_path, capsys):
     from engine.cli import main
     out = tmp_path / "p.png"
-    assert main(["render", str(ROOT / "assets" / "test.jpg"), "--preset", "print-newspaper",
+    assert main(["render", str(ROOT / "tests" / "data" / "sample.jpg"), "--preset", "print-newspaper",
                  "--out", str(out), "--scale", "0.25"]) == 0
     assert out.exists()
     assert main(["presets"]) == 0
     assert "print-newspaper" in capsys.readouterr().out
-    assert main(["render", str(ROOT / "assets" / "test.jpg"), "--preset", "nope",
+    assert main(["render", str(ROOT / "tests" / "data" / "sample.jpg"), "--preset", "nope",
                  "--out", str(out)]) == 2
 
 
@@ -198,9 +198,17 @@ def test_random_palette_dither_switches_to_color():
         assert p["source"] in ("palette", "gradient")
         seen.add(p["source"])
         if p["source"] == "palette":
-            assert p["palette"] != "custom" and p["colors"]
+            assert p["colors"] and p["match"] == "brightness"   # colors show on any picture
+            seen.add(p["palette"] == "custom")
         engine.validate_settings({"stack": [engine.make_node(eid, params=p)]})
-    assert seen == {"palette", "gradient"}
+    assert {"palette", "gradient", True, False} <= seen      # library and generated palettes
+
+
+def test_random_colors_always_change_the_colors():
+    eid = "dither.floyd_steinberg"
+    d = dict(_defaults(eid), color_mode="color")
+    for seed in range(20):
+        assert engine.random_palette(eid, d, seed) != d
 
 
 def test_random_palette_unchanged_without_picker():
@@ -223,6 +231,10 @@ def test_variations():
     v = engine.variations(s, nid, 6, seed=3)
     assert len(v) == 6 and v == engine.variations(s, nid, 6, seed=3)
     assert v != engine.variations(s, nid, 6, seed=4)
+    nodes = [next(n for n in x["stack"] if n["id"] == nid)["params"] for x in v]
+    base = next(n for n in s["stack"] if n["id"] == nid)["params"]
+    assert all(p != base for p in nodes)                       # all differ from the original
+    assert all(a != b for i, a in enumerate(nodes) for b in nodes[i + 1:])   # and each other
     for x in v:                                  # only the chosen layer changes
         assert [n for n in x["stack"] if n["id"] != nid] == \
             [n for n in s["stack"] if n["id"] != nid]
@@ -283,7 +295,7 @@ def test_with_source_normalises(app):
 
 
 def test_presets_tab_apply_and_undo(window):
-    tab = window.sidebar.presets_tab
+    tab = window.presets_tab
     m = window.model
     before = m.snapshot()
     assert len(tab.items()) == len(engine.list_presets())
@@ -294,13 +306,13 @@ def test_presets_tab_apply_and_undo(window):
     m.undo()
     assert m.snapshot() == before
     tab.finish_thumbnails()
-    assert all(not it.icon().isNull() for it in tab.items())
+    assert all(it.data(256) in tab.rendered for it in tab.items())
 
 
 def test_presets_tab_save_import_delete(window, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
-    tab = window.sidebar.presets_tab
+    tab = window.presets_tab
     tab.apply("print-newspaper")
     pid = tab.save_current("Tab Saved")
     assert pid == "user.tab-saved" or pid.startswith("user.")
@@ -317,7 +329,7 @@ def test_presets_tab_save_import_delete(window, tmp_path, monkeypatch):
 
 def test_shuffle_actions_are_undoable(window):
     m = window.model
-    tab = window.sidebar.effects_tab
+    tab = window.layers_panel
     m.add_layer("dither.floyd_steinberg")
     base = m.snapshot()
     tab.shuffle()
@@ -343,7 +355,7 @@ def test_variations_dialog_adopt(window):
     m.add_layer("dither.bayer")
     base = m.snapshot()
     dlg = window.show_variations(seed=2, show=False)
-    assert len(dlg.options) == 6 and all(b.isEnabled() for b in dlg.buttons)
+    assert len(dlg.options) == 4 and all(b.isEnabled() for b in dlg.buttons)
     first = dlg.options
     dlg.roll(3)
     assert dlg.options != first
@@ -380,9 +392,9 @@ def test_palette_widget_file_menu(app, tmp_path):
 
 def test_thumbnails_render_off_the_ui_thread_only_when_shown(window, app):
     import time
-    tab = window.sidebar.presets_tab
+    tab = window.presets_tab
     assert tab.thumbnails_pending() == len(tab.items())     # hidden: nothing rendered yet
-    window.sidebar.tabs.setCurrentWidget(tab)
+    window.show_presets(show=False).show()
     deadline = time.perf_counter() + 60
     slowest = 0.0
     while (tab.thumbnails_pending() or tab._worker.is_alive()) and time.perf_counter() < deadline:
@@ -392,5 +404,15 @@ def test_thumbnails_render_off_the_ui_thread_only_when_shown(window, app):
         time.sleep(0.005)
     app.processEvents()
     assert tab.thumbnails_pending() == 0
-    assert all(not it.icon().isNull() for it in tab.items())
+    assert all(it.data(256) in tab.rendered for it in tab.items())
     assert slowest < 0.1, f"UI thread blocked for {slowest:.3f} s"
+
+
+def test_variations_of_a_simple_dither_all_differ():
+    eid = "dither.floyd_steinberg"
+    s = {"stack": [dict(engine.make_node(eid), id="n1")]}
+    nid = s["stack"][0]["id"]
+    for seed in range(1, 6):
+        v = [x["stack"][0]["params"] for x in engine.variations(s, nid, 4, seed=seed)]
+        assert all(p != s["stack"][0]["params"] for p in v)
+        assert len({repr(sorted(p.items())) for p in v}) == 4

@@ -214,7 +214,7 @@ def test_radial_split_is_clean_at_the_centre_and_grows_outward():
 def test_p9_neon_partial_stack_renders():
     """p7_ridgeline + gradient map + chroma: the first half of the images (1).jpg look."""
     s = json.loads((DATA / "p9_neon_partial.json").read_text())
-    out = engine.render(engine.load_image(ROOT / "assets" / "test.jpg"), s)
+    out = engine.render(engine.load_image(ROOT / "tests" / "data" / "sample.jpg"), s)
     px = out[..., :3].reshape(-1, 3).astype(int)
     assert (px.max(1) < 8).mean() > 0.5                   # mostly black background
     assert len(colors_of(out)) > 20                       # colored lines with RGB fringes

@@ -1,5 +1,5 @@
-"""Application start-up (logging, crash dialog, JIT warm-up), our dark style,
-and the offscreen smoke test."""
+"""Application start-up (logging, crash dialog, splash with the JIT warm-up,
+the saved theme) and the offscreen smoke test."""
 from __future__ import annotations
 
 import logging
@@ -11,11 +11,13 @@ import traceback
 from pathlib import Path
 
 import numpy as np
-from PySide6.QtGui import QColor, QIcon, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QApplication, QComboBox
 
 import engine
 
+from . import theme
 from .main_window import APP_NAME, MEMORY_HINT, MainWindow
 from .winperf import disable_power_throttling
 
@@ -25,74 +27,18 @@ FROZEN = bool(getattr(sys, "frozen", False))
 # folder for the frozen exe (its own folder may be read-only).
 WORK = Path.cwd() if FROZEN else ROOT
 
-ACCENT = "#ff7a45"
-STYLE = """
-QWidget { color: #e6e7eb; font-size: 12px; }
-QMainWindow, #tabPage, QScrollArea, QScrollArea > QWidget > QWidget { background: #1a1b20; }
-#sidebar { background: #1a1b20; border-left: 1px solid #2c2e36; }
-#sidebarHeader { background: #1f2026; border-bottom: 1px solid #2c2e36; }
-#appTitle { font-size: 14px; font-weight: 600; }
-QTabWidget::pane { border: none; }
-QTabBar::tab { background: transparent; color: #9a9da8; padding: 8px 14px; border: none;
-               border-bottom: 2px solid transparent; }
-QTabBar::tab:selected { color: #ffffff; border-bottom: 2px solid ACCENT; }
-QTabBar::tab:hover { color: #ffffff; }
-#section { background: #212228; border: 1px solid #2c2e36; border-radius: 8px; }
-#subsection { background: transparent; border-top: 1px solid #2c2e36; }
-#effectCard { background: #212228; border: 1px solid #34363f; border-radius: 8px; }
-#sectionToggle { background: transparent; border: none; font-weight: 600; color: #e6e7eb; }
-#changedCounter { color: ACCENT; font-size: 11px; }
-#paramName { color: #c9cbd3; }
-#paramInfo { color: #6f7280; }
-#paramValue { color: #9a9da8; font-family: Consolas, monospace; }
-#helpText { color: #8a8d98; }
-QSlider::groove:horizontal { height: 4px; background: #3a3c46; border-radius: 2px; }
-QSlider::sub-page:horizontal { background: ACCENT; border-radius: 2px; }
-QSlider::handle:horizontal { background: #f2f2f5; width: 12px; margin: -5px 0; border-radius: 6px; }
-QPushButton, QToolButton, QComboBox { background: #2a2c34; border: 1px solid #3a3c46;
-               border-radius: 6px; padding: 4px 10px; }
-QPushButton:hover, QToolButton:hover, QComboBox:hover { border-color: #565966; }
-QPushButton:disabled { color: #5d606b; }
-QPushButton#segment { border-radius: 0; padding: 4px 6px; }
-QPushButton#segment:checked { background: ACCENT; border-color: ACCENT; color: #16171b; }
-QPushButton#primaryButton { background: ACCENT; border-color: ACCENT; color: #16171b;
-               font-weight: 600; }
-QPushButton#primaryButton:disabled { background: #2a2c34; border-color: #3a3c46;
-               color: #5d606b; }
-QToolButton#swatch { border: 1px solid #555866; border-radius: 4px; padding: 0; }
-QToolButton#swatchPinned { border: 2px solid ACCENT; border-radius: 4px; padding: 0;
-               color: #ffffff; font-weight: 700; }
-QPushButton#sourceRow { background: #212228; border: 1px solid #2c2e36; border-radius: 6px;
-               padding: 10px 8px; text-align: left; }
-#canvasToolbar QToolButton:checked { background: ACCENT; color: #16171b; border-radius: 4px; }
-QToolButton#removeButton, QToolButton#resetButton { background: transparent; border: none;
-               color: #8a8d98; padding: 2px 4px; }
-QToolButton#removeButton:hover, QToolButton#resetButton:hover { color: #ffffff; }
-QToolButton#stepButton { padding: 1px 7px; min-width: 12px; }
-QToolButton#smallButton { padding: 2px 8px; font-size: 11px; }
-QSpinBox, QLineEdit { background: #2a2c34; border: 1px solid #3a3c46; border-radius: 6px;
-               padding: 3px 4px; }
-#layerList { background: transparent; border: none; }
-#layerList::item { border: 1px solid #2c2e36; border-radius: 6px; margin: 2px 0; }
-#layerList::item:selected { border-color: ACCENT; background: #24252c; }
-QToolButton#addEffect { background: transparent; border: 1px dashed #4a4d58; padding: 8px; }
-#canvasToolbar { background: rgba(31, 32, 38, 220); border: 1px solid #34363f;
-               border-radius: 8px; }
-#canvasToolbar QToolButton { background: transparent; border: none; padding: 3px 7px; }
-#bottomBar { background: #1f2026; border-top: 1px solid #2c2e36; }
-#playbackBar { background: #1c1d22; border-top: 1px solid #2c2e36; }
-QPushButton#animateButton:checked, QToolButton#playButton:checked { background: ACCENT;
-               border-color: ACCENT; color: #16171b; }
-#fileLabel { color: #b5b8c2; }
-QStatusBar { background: #16171b; color: #8a8d98; }
-QMenu { background: #24252c; border: 1px solid #3a3c46; }
-QMenu::item:selected { background: #34363f; }
-QMenu::section { color: #8a8d98; padding: 4px 8px; font-weight: 600; }
-QCheckBox::indicator { width: 14px; height: 14px; }
-QScrollBar:vertical { background: transparent; width: 8px; }
-QScrollBar::handle:vertical { background: #3a3c46; border-radius: 4px; min-height: 24px; }
-QScrollBar::add-line, QScrollBar::sub-line { height: 0; }
-""".replace("ACCENT", ACCENT)
+class NoWheelOnDropdowns(QObject):
+    """The mouse wheel never changes a closed dropdown: the wheel goes on to
+    the panel behind it, so scrolling a panel can't change settings by
+    accident. (Inside an open dropdown list the wheel still scrolls the list.)"""
+
+    def eventFilter(self, obj, ev):
+        if ev.type() == QEvent.Wheel and isinstance(obj, QComboBox):
+            parent = obj.parentWidget()
+            if parent is not None:
+                QApplication.sendEvent(parent, ev)
+            return True
+        return False
 
 
 def create_app(argv=None) -> QApplication:
@@ -104,16 +50,12 @@ def create_app(argv=None) -> QApplication:
     app.setApplicationVersion(engine.__version__)
     app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "resources" / "e2.ico")))
     app.setStyle("Fusion")
-    pal = QPalette()
-    for role, color in [(QPalette.Window, "#1a1b20"), (QPalette.Base, "#16171b"),
-                        (QPalette.AlternateBase, "#212228"), (QPalette.Button, "#2a2c34"),
-                        (QPalette.Text, "#e6e7eb"), (QPalette.WindowText, "#e6e7eb"),
-                        (QPalette.ButtonText, "#e6e7eb"), (QPalette.Highlight, ACCENT),
-                        (QPalette.HighlightedText, "#16171b"), (QPalette.ToolTipBase, "#24252c"),
-                        (QPalette.ToolTipText, "#e6e7eb")]:
-        pal.setColor(role, QColor(color))
-    app.setPalette(pal)
-    app.setStyleSheet(STYLE)
+    if not hasattr(app, "_no_wheel"):
+        app._no_wheel = NoWheelOnDropdowns(app)
+        app.installEventFilter(app._no_wheel)
+        from .titlebar import TitleBarTheme
+        app._title_bars = TitleBarTheme(app)
+    theme.apply(app, theme.find_theme(theme.saved_theme_name()))
     return app
 
 
@@ -206,11 +148,16 @@ def run(image: str | None = None) -> int:
     log.info("start %s %s (Python %s), log %s", APP_NAME, engine.__version__,
              sys.version.split()[0], path)
     app = create_app()
+    from .splash import show_splash
+    splash = show_splash(app, log)
     win = MainWindow()
-    win.show()
-    start_warm_up()
-    if image:
-        win.open_image(image)
+
+    def show_window():
+        win.showMaximized()
+        if image:
+            win.open_file(image)
+
+    splash.close_when_ready(show_window)
     code = app.exec()
     log.info("exit %s", code)
     return code
@@ -245,14 +192,14 @@ def _stack_checks(win: MainWindow, out_path: Path) -> bool:
 def _preset_checks(win: MainWindow) -> bool:
     """Apply a built-in preset, then adopt a variation of its last layer and undo it."""
     m = win.model
-    tab = win.sidebar.presets_tab
+    tab = win.presets_tab
     pid = "example-neon-ridgeline"
     ok = tab.apply(pid)
     want = [n["effect"] for n in engine.preset_settings(pid)["stack"]]
     ok &= [n["effect"] for n in m.snapshot()["stack"]] == want
     applied = m.snapshot()
     dlg = win.show_variations(seed=1, show=False)
-    ok &= dlg is not None and len(dlg.options) == 6
+    ok &= dlg is not None and len(dlg.options) == 4
     if ok:
         dlg.adopt(2)
         node = m.active_node()
@@ -266,7 +213,7 @@ def _preset_checks(win: MainWindow) -> bool:
 
 
 def _clipboard_check(win: MainWindow, expected) -> bool:
-    """Copy result (the bottom bar's Copy / Ctrl+Shift+C), then read the clipboard."""
+    """Copy result (the top bar's Copy / Ctrl+Shift+C), then read the clipboard."""
     from .canvas import from_qimage
     QApplication.clipboard().clear()
     copied = win.copy_result(wait=True)
@@ -277,14 +224,15 @@ def _clipboard_check(win: MainWindow, expected) -> bool:
 
 
 def _animation_check(win: MainWindow, out_path: Path) -> bool:
-    """Animate the still (4 frames, hue moving), export a small GIF, check that
+    """Animate the still (4 frames, brightness moving: it changes black-and-white
+    pictures too), export a small GIF, check that
     it has 4 frames and that its first frame matches the engine, then turn
     Animate off again."""
     pb = win.playback
-    win.bottom_bar.animate_button.setChecked(True)
+    win.top_bar.animate_button.setChecked(True)
     pb.bar.frames.setValue(4)
-    pb.set_tracks([{"node": win.model.snapshot()["stack"][0]["id"], "param": "hue",
-                    "mode": "ramp", "from": -180, "to": 180}])
+    pb.set_tracks([{"node": win.model.snapshot()["stack"][0]["id"], "param": "brightness",
+                    "mode": "ramp", "from": -0.6, "to": 0.6}])
     gif = out_path.with_name(out_path.stem + "_anim.gif")
     pb.export(gif, "gif", wait=True, scale=0.1)
     ok = pb.last_export is not None
@@ -299,7 +247,7 @@ def _animation_check(win: MainWindow, out_path: Path) -> bool:
     else:
         print(f"smoke: animation export failed ({win.last_error})", file=sys.stderr)
     pb.set_tracks([])
-    win.bottom_bar.animate_button.setChecked(False)
+    win.top_bar.animate_button.setChecked(False)
     return ok and not pb.active
 
 
@@ -347,7 +295,7 @@ def smoke_test(image: str | None, out_path: Path | None = None) -> int:
     app = create_app()
     win = MainWindow(headless=True)
     win.show()
-    image = image or str(WORK / "assets" / "test.jpg")
+    image = image or str(WORK / "tests" / "data" / "sample.jpg")
     if not win.open_image(image):
         return 1
     if not _stack_checks(win, out_path):

@@ -1,6 +1,7 @@
-"""Main window in the reference layout (PLAN.md §2, D10): canvas on the left
-with a floating zoom toolbar and a bottom bar, a fixed-width sidebar on the
-right. Our own colors, wording and code."""
+"""Main window (Phase 16, D50): a top bar across the window, the picture on the
+left in a rounded neutral-grey panel with a floating toolbar, the effect layer
+column on the right, the playback bar below them while animating, and the
+status bar."""
 from __future__ import annotations
 
 import logging
@@ -8,23 +9,23 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QEventLoop, QObject, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QAbstractSpinBox, QApplication, QDialog, QFileDialog,
-                               QHBoxLayout, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
-                               QTextEdit, QVBoxLayout, QWidget)
+                               QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPlainTextEdit, QTextEdit, QVBoxLayout, QWidget)
 
 import engine
 
-from .bottom_bar import BottomBar
 from .canvas import Canvas, from_qimage, to_qimage
-from .canvas_toolbar import CanvasToolbar
+from .canvas_toolbar import CanvasToolbar, LoadingBar
 from .export_dialog import (ExportDialog, ExportOptionsDialog, ExportWorker,
                             choose_export_path)
+from .layers_panel import LayersPanel
 from .playback import Playback
 from .render_worker import PreviewRenderer, draft_scale, preview_scale
-from .sidebar import Sidebar
 from .stack_model import StackModel
+from .top_bar import TopBar
 
 _log = logging.getLogger("effects_engine")
 APP_NAME = "Effects Engine (E²)"
@@ -40,13 +41,45 @@ THUMB_EDGE = 160          # long edge of the thumbnail used for color previews
 _TEXT_INPUTS = (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)
 
 
+class _Loader(QThread):
+    """Reads a picture, GIF, video or folder on a background thread, so the
+    window stays responsive (and shows its loading bar) while a big file opens."""
+
+    loaded = Signal(object, object)      # (image or None, frames source or None)
+    failed = Signal(str)
+
+    def __init__(self, path, parent=None):
+        super().__init__(parent)
+        self.path = path
+
+    def run(self):
+        try:
+            if engine.is_multi_frame(self.path):
+                src = engine.open_frames(self.path)
+                self.loaded.emit(src.frame(0), src)
+            else:
+                self.loaded.emit(engine.load_image(self.path), None)
+        except engine.ImageLoadError as e:
+            self.failed.emit(str(e))
+        except MemoryError:
+            self.failed.emit(MEMORY_HINT)
+
+
 class MainWindow(QMainWindow):
     def __init__(self, headless: bool = False):
         super().__init__()
         self.headless = headless          # errors go to stderr instead of dialogs
         self.large_image_choice = "keep"  # headless answer to the large-image question
         self.setWindowTitle(APP_NAME)
-        self.resize(1360, 860)
+        # Never bigger than the screen (a 1536 × 816 laptop screen cut the
+        # bottom off); the app itself opens maximized (ui.app.run).
+        screen = QApplication.primaryScreen()
+        avail = screen.availableGeometry() if screen is not None else None
+        if avail is not None:
+            self.resize(min(1360, int(avail.width() * 0.92)), min(860, int(avail.height() * 0.92)))
+        else:
+            self.resize(1360, 860)
+        self._was_maximized = True
         self.setAcceptDrops(True)
 
         self.source = None                # full-res uint8 RGB(A)
@@ -65,38 +98,64 @@ class MainWindow(QMainWindow):
         self.renderer.ready.connect(self._on_preview)
         self.renderer.error.connect(lambda m: self.show_error("Render failed", m))
         self.model.changed.connect(lambda _structural: self.schedule_render())
+        self._loader: _Loader | None = None
 
         central = QWidget()
-        root = QHBoxLayout(central)
-        root.setContentsMargins(0, 0, 0, 0)
-        root.setSpacing(0)
+        outer = QVBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.top_bar = TopBar()
+        self.top_bar.open_clicked.connect(self.open_dialog)
+        self.top_bar.remove_clicked.connect(self.remove_image)
+        self.top_bar.save_clicked.connect(lambda: self.export())
+        self.top_bar.copy_clicked.connect(lambda: self.copy_result())
+        self.top_bar.options_clicked.connect(lambda: self.show_export_options())
+        self.top_bar.undo_clicked.connect(self.model.undo)
+        self.top_bar.redo_clicked.connect(self.model.redo)
+        self.top_bar.appearance_clicked.connect(lambda: self.show_appearance())
+        self.top_bar.about_clicked.connect(lambda: self.about())
+        outer.addWidget(self.top_bar)
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
         left = QVBoxLayout()
-        left.setContentsMargins(0, 0, 0, 0)
-        left.setSpacing(0)
+        left.setContentsMargins(12, 12, 12, 12)
         self.canvas = Canvas()
-        self.toolbar = CanvasToolbar(self.canvas)
+        self.toolbar = CanvasToolbar(self.canvas, lambda: self.toggle_full_screen())
+        self.loading = LoadingBar(self.canvas)
         left.addWidget(self.canvas, 1)
-        self.bottom_bar = BottomBar()
-        self.bottom_bar.open_clicked.connect(self.open_dialog)
-        self.bottom_bar.remove_clicked.connect(self.remove_image)
-        self.bottom_bar.save_clicked.connect(lambda: self.export())
-        self.bottom_bar.copy_clicked.connect(lambda: self.copy_result())
-        self.bottom_bar.options_clicked.connect(lambda: self.show_export_options())
+        body.addLayout(left, 1)
+        self.layers_panel = LayersPanel(self.model)
+        self.layers_panel.add_requested.connect(lambda: self.show_add_effect())
+        self.layers_panel.presets_requested.connect(lambda: self.show_presets())
+        self.layers_panel.variations_requested.connect(lambda: self.show_variations())
+        self.layers_panel.library_changed.connect(self.model.refresh_schemas)
+        body.addWidget(self.layers_panel)
+        outer.addLayout(body, 1)
         self.export_options = engine.ExportOptions()
-        self.bottom_bar.format.currentIndexChanged.connect(
-            lambda _i: setattr(self.export_options, "format", self.bottom_bar.export_format()))
+        self.top_bar.format.currentIndexChanged.connect(
+            lambda _i: setattr(self.export_options, "format", self.top_bar.export_format()))
         self.last_copy = None
         self.playback = Playback(self)
-        self.bottom_bar.animate_toggled.connect(self.playback.set_enabled)
-        left.addWidget(self.playback.bar)
-        left.addWidget(self.bottom_bar)
-        root.addLayout(left, 1)
-        self.sidebar = Sidebar(self.model)
-        root.addWidget(self.sidebar)
+        self.top_bar.animate_toggled.connect(self.playback.set_enabled)
+        self.layers_panel.moving_provider = lambda: {
+            t["node"] for t in self.playback.animate.get("tracks", [])} \
+            if self.playback.active else set()
+        outer.addWidget(self.playback.bar)
         self.setCentralWidget(central)
+        self.state_label = QLabel("")
+        self.statusBar().addPermanentWidget(self.state_label)
         self.statusBar().showMessage("Open an image to start.")
         self.stack_path: Path | None = None
         self._full_screen = False
+        self._presets_window = None
+        from .tabs.presets_tab import PresetsTab
+        from .presets_window import PresetsWindow
+        self._presets_window = PresetsWindow(self.model, self)
+        self.presets_tab: PresetsTab = self._presets_window.tab
+        self.presets_tab.applied.connect(
+            lambda pid: self.statusBar().showMessage(
+                f"Applied preset {engine.get_preset(pid)['name']}", 6000))
         self._actions()
         self.model.changed.connect(lambda _s: self._update_undo())
         self._update_undo()
@@ -111,7 +170,7 @@ class MainWindow(QMainWindow):
             a.triggered.connect(slot)
             self.addAction(a)
             if menu:
-                self.sidebar.menu.addAction(a)
+                self.top_bar.menu.addAction(a)
             return a
 
         act("Open image or video…", "Ctrl+O", self.open_dialog)
@@ -121,18 +180,22 @@ class MainWindow(QMainWindow):
         act("Copy result", "Ctrl+Shift+C", lambda: self.copy_result())
         act("Export options…", None, lambda: self.show_export_options())
         act("Batch export…", "Ctrl+B", lambda: self.show_batch())
+        act("Add effect…", "Ctrl+E", lambda: self.show_add_effect())
+        act("Presets…", "Ctrl+P", lambda: self.show_presets())
         act("Export animated GIF…", None, lambda: self.playback.export(kind="gif"))
         act("Export video (MP4)…", None, lambda: self.playback.export(kind="video"))
-        self.sidebar.menu.addSeparator()
+        self.top_bar.menu.addSeparator()
         self.undo_action = act("Undo", "Ctrl+Z", self.model.undo)
         self.redo_action = act("Redo", "Ctrl+Y", self.model.redo)
         self.redo_action.setShortcuts([QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")])
-        self.sidebar.menu.addSeparator()
+        self.top_bar.menu.addSeparator()
         act("Open stack…", "Ctrl+Shift+O", self.open_stack_dialog)
         act("Save stack…", "Ctrl+Shift+S", self.save_stack_dialog)
-        self.sidebar.menu.addSeparator()
+        self.top_bar.menu.addSeparator()
         self.full_screen_action = act("Full-screen preview", "F11", self.toggle_full_screen)
-        self.sidebar.menu.addSeparator()
+        act("Appearance…", None, lambda: self.show_appearance())
+        act("About Effects Engine", None, lambda: self.about())
+        self.top_bar.menu.addSeparator()
         act("Quit", "Ctrl+Q", self.close)
         self.play_action = act("Play / pause", "Space", self._space, menu=False)
         act("Fit", "Ctrl+0", self.canvas.fit, menu=False)
@@ -142,13 +205,6 @@ class MainWindow(QMainWindow):
         self.leave_full_screen_action = act("Leave full screen", "Esc",
                                             lambda: self.toggle_full_screen(False), menu=False)
         self.leave_full_screen_action.setEnabled(False)
-        self.sidebar.about_button.clicked.connect(self.about)
-        self.sidebar.stack_tab.open_source.connect(
-            lambda: self.sidebar.tabs.setCurrentWidget(self.sidebar.source_tab))
-        self.sidebar.effects_tab.variations_requested.connect(self.show_variations)
-        self.sidebar.presets_tab.applied.connect(
-            lambda pid: self.statusBar().showMessage(
-                f"Applied preset {engine.get_preset(pid)['name']}", 6000))
 
     def _space(self):
         if not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
@@ -157,23 +213,32 @@ class MainWindow(QMainWindow):
     def _update_undo(self):
         self.undo_action.setEnabled(self.model.can_undo())
         self.redo_action.setEnabled(self.model.can_redo())
+        self.top_bar.undo_button.setEnabled(self.model.can_undo())
+        self.top_bar.redo_button.setEnabled(self.model.can_redo())
+
 
     # -- full screen and "hold \ to compare" (the backslash key) ---------------------
     def is_full_screen_preview(self) -> bool:
         return self._full_screen
 
     def toggle_full_screen(self, on: bool | None = None) -> None:
-        """F11: only the picture, full screen (sidebar and bottom bar hidden)."""
+        """F11: only the picture, full screen (top bar and layer column hidden)."""
         on = (not self.is_full_screen_preview()) if on is None else on
         if on == self.is_full_screen_preview() or (on and self.source is None):
             return
         self._full_screen = on
-        for w in (self.sidebar, self.bottom_bar, self.statusBar()):
+        for w in (self.layers_panel, self.top_bar, self.statusBar()):
             w.setVisible(not on)
         self.playback.bar.setVisible(not on and self.playback.active)
         self.leave_full_screen_action.setEnabled(on)
         if not self.headless:
-            self.showFullScreen() if on else self.showNormal()
+            if on:
+                self._was_maximized = self.isMaximized()
+                self.showFullScreen()
+            elif self._was_maximized:
+                self.showMaximized()
+            else:
+                self.showNormal()
         self.canvas.fit()
 
     def eventFilter(self, obj, ev):
@@ -229,10 +294,44 @@ class MainWindow(QMainWindow):
         if self.source is None or node is None:
             self.statusBar().showMessage("Open an image and pick a method first.", 5000)
             return None
-        self._variation_seed = getattr(self, "_variation_seed", 0) + 1
-        dlg = VariationsDialog(self.source, self.model.snapshot(), node["id"],
-                               seed if seed is not None else self._variation_seed, self)
+        if seed is None:                    # a fresh roll every time the window opens
+            import random
+            seed = random.randrange(1, 1 << 30)
+        dlg = VariationsDialog(self.source, self.model.snapshot(), node["id"], seed, self)
         dlg.adopted.connect(lambda s, nid=node["id"]: self.model.set_settings(s, active=nid))
+        if show and not self.headless:
+            dlg.exec()
+        return dlg
+
+    def show_add_effect(self, show: bool = True):
+        """The Add effect browser; returns the dialog."""
+        from .add_effect import AddEffectDialog
+        dlg = AddEffectDialog(self.model.pickable(), self)
+        dlg.chosen.connect(self.add_effect)
+        if show and not self.headless:
+            dlg.exec()
+        return dlg
+
+    def add_effect(self, effect_id: str) -> str:
+        """Add `effect_id` as a new layer on top and open its card."""
+        nid = self.model.add_layer(effect_id)
+        self.layers_panel.open_card(nid)
+        self.statusBar().showMessage(
+            f"Added {self.model.schema(effect_id)['label']}", 4000)
+        return nid
+
+    def show_presets(self, show: bool = True):
+        win = self._presets_window
+        if show and not self.headless:
+            win.show()
+            win.raise_()
+            win.activateWindow()
+        return win
+
+    def show_appearance(self, show: bool = True):
+        """Themes; returns the dialog."""
+        from .appearance import AppearanceDialog
+        dlg = AppearanceDialog(self)
         if show and not self.headless:
             dlg.exec()
         return dlg
@@ -259,39 +358,62 @@ class MainWindow(QMainWindow):
     def open_dialog(self):
         path, _ = QFileDialog.getOpenFileName(self, "Open image or video", "", OPEN_FILTER)
         if path:
-            self.open_image(path)
+            self.open_file(path)
 
     def open_sequence_dialog(self):
         folder = QFileDialog.getExistingDirectory(self, "Open a folder of numbered images")
         if folder:
-            self.open_image(folder)
+            self.open_file(folder)
+
+    def open_file(self, path) -> None:
+        """Open from the UI: read on a background thread with the loading bar
+        (the window keeps responding), then show it. Headless: at once."""
+        if self.headless:
+            self.open_image(path)
+            return
+        if self._loader is not None and self._loader.isRunning():
+            self.statusBar().showMessage("Still opening the last file…", 3000)
+            return
+        self._loader = _Loader(str(path), self)
+        self._loader.loaded.connect(lambda img, src, p=path: self._opened(p, img, src))
+        self._loader.failed.connect(lambda m: (self.loading.stop(),
+                                               self.show_error("Could not open image", m)))
+        self._loader.finished.connect(self.loading.stop)
+        self.loading.start(f"Opening {Path(path).name}…")
+        self.statusBar().showMessage(f"Opening {Path(path).name}…")
+        self._loader.start()
 
     def open_image(self, path) -> bool:
-        """Open a still, an animated GIF, a video or a folder of images (a sequence)."""
+        """Open a still, an animated GIF, a video or a folder of images (a
+        sequence), on this thread (tests, the command line)."""
         try:
             if engine.is_multi_frame(path):
                 src = engine.open_frames(path)
-                if src.is_animated:
-                    if not self.set_source(src.frame(0), Path(path).name, Path(path)):
-                        return False
-                    self.playback.set_frames(src)
-                    w, h = src.size
-                    extra = ""
-                    if src.kind == "video":
-                        extra = f", {src.count / src.fps:.1f} s" + (
-                            ", with sound" if src.info.audio else "")
-                    self.statusBar().showMessage(
-                        f"{src.count} frames, {w} × {h}, {src.fps:.1f} fps{extra}", 6000)
-                    return True
                 img = src.frame(0)
             else:
-                img = engine.load_image(path)
+                src, img = None, engine.load_image(path)
         except engine.ImageLoadError as e:
             self.show_error("Could not open image", str(e))
             return False
         except MemoryError:
             self.show_error("Could not open image", MEMORY_HINT)
             return False
+        return self._opened(path, img, src)
+
+    def _opened(self, path, img, src) -> bool:
+        self.loading.stop()
+        if src is not None and src.is_animated:
+            if not self.set_source(img, Path(path).name, Path(path)):
+                return False
+            w, h = src.size
+            extra = ""
+            if src.kind == "video":
+                extra = f" · {src.count / src.fps:.1f} s" + (" · sound" if src.info.audio else "")
+            self.top_bar.set_file(Path(path).name, (w, h), extra)
+            self.playback.set_frames(src)
+            self.statusBar().showMessage(
+                f"{src.count} frames, {w} × {h}, {src.fps:.1f} fps", 6000)
+            return True
         return self.set_source(img, Path(path).name, Path(path))
 
     def limit_size(self, img):
@@ -335,7 +457,7 @@ class MainWindow(QMainWindow):
         if md is not None and md.hasUrls():
             files = [u.toLocalFile() for u in md.urls() if u.isLocalFile()]
             if files:
-                self.open_image(files[0])
+                self.open_file(files[0])
                 return
         img = cb.image()
         if img.isNull():
@@ -351,13 +473,13 @@ class MainWindow(QMainWindow):
         self.preview = None
         self.playback.reset()
         h, w = img.shape[:2]
-        self.bottom_bar.set_file(name, (w, h))
+        self.top_bar.set_file(name, (w, h))
         self.canvas.fit_mode = True
         self.canvas.set_original(img)
         thumb = _thumbnail(img)
-        self.sidebar.effects_tab.set_thumbnail(thumb, thumb.shape[1] / img.shape[1])
-        self.sidebar.presets_tab.set_thumbnail(img)
+        self.layers_panel.set_thumbnail(thumb, thumb.shape[1] / img.shape[1])
         self.schedule_render(immediate=True)
+        self.statusBar().showMessage(f"Opened {name}", 5000)
         return True
 
     def show_frame(self, img) -> None:
@@ -370,10 +492,10 @@ class MainWindow(QMainWindow):
         self.source = self.source_name = self.source_path = self.preview = None
         self.playback.reset()
         self.canvas.clear()
-        self.sidebar.effects_tab.set_thumbnail(None)
-        self.sidebar.presets_tab.set_thumbnail(None)
+        self.layers_panel.set_thumbnail(None)
         self.toggle_full_screen(False)
-        self.bottom_bar.set_file(None)
+        self.top_bar.set_file(None)
+        self.state_label.setText("")
         self.statusBar().showMessage("Open an image to start.")
 
     def dragEnterEvent(self, e):
@@ -383,7 +505,7 @@ class MainWindow(QMainWindow):
     def dropEvent(self, e):
         files = [u.toLocalFile() for u in e.mimeData().urls() if u.isLocalFile()]
         if files:
-            self.open_image(files[0])
+            self.open_file(files[0])
 
     # -- preview ----------------------------------------------------------------
     def preview_scale(self) -> float:
@@ -399,6 +521,7 @@ class MainWindow(QMainWindow):
         if not immediate and QApplication.mouseButtons() & Qt.LeftButton:
             scale = draft_scale(self.source.shape, scale)
             self._refine.start()
+        self.state_label.setText("Rendering…")
         self.renderer.request(self.source, self.render_settings(), scale, immediate=immediate)
 
     def render_settings(self) -> dict:
@@ -416,13 +539,13 @@ class MainWindow(QMainWindow):
             return
         self.preview = img
         # SVG only for flat-color results (checked on a sparse sample: quick)
-        self.bottom_bar.set_svg_enabled(engine.is_flat(img[::4, ::4]))
+        self.top_bar.set_svg_enabled(engine.is_flat(img[::4, ::4]))
         h, w = self.source.shape[:2]
         self.canvas.set_image(img, (w, h))
         kind = "Draft" if scale < self.preview_scale() - 1e-9 else "Preview"
-        self.statusBar().showMessage(
-            f"{kind} {img.shape[1]} × {img.shape[0]} ({scale * 100:.0f}% of full size) "
-            f"rendered in {seconds:.2f} s")
+        self.state_label.setText(
+            f"{kind} {img.shape[1]} × {img.shape[0]} ({scale * 100:.0f}%) · "
+            f"{seconds:.2f} s" if self.renderer.pending() == 0 else "Rendering…")
 
     def wait_for_preview(self, timeout: float = 60.0) -> bool:
         """Process events until the latest preview has arrived (tests, smoke test)."""
@@ -458,7 +581,7 @@ class MainWindow(QMainWindow):
             return False
         opts = engine.ExportOptions.from_dict(
             {**(options or self.export_options).to_dict(),
-             "format": fmt or self.bottom_bar.export_format()})
+             "format": fmt or self.top_bar.export_format()})
         if path is None:
             base = self.source_path.stem if self.source_path else "image"
             folder = self.source_path.parent if self.source_path else Path.home()
@@ -507,7 +630,7 @@ class MainWindow(QMainWindow):
 
     def show_export_options(self, show: bool = True):
         dlg = ExportOptionsDialog(self.export_options, self)
-        dlg.format.setCurrentIndex(dlg.format.findData(self.bottom_bar.export_format()))
+        dlg.format.setCurrentIndex(dlg.format.findData(self.top_bar.export_format()))
         if show and not self.headless:
             if dlg.exec() == QDialog.Accepted:
                 self.apply_export_options(dlg.options())
@@ -515,12 +638,12 @@ class MainWindow(QMainWindow):
 
     def apply_export_options(self, options: engine.ExportOptions) -> None:
         self.export_options = engine.ExportOptions.from_dict(options.to_dict())
-        self.bottom_bar.set_export_format(self.export_options.format)
+        self.top_bar.set_export_format(self.export_options.format)
 
     def show_batch(self, show: bool = True):
         from .batch_dialog import BatchDialog
         opts = engine.ExportOptions.from_dict({**self.export_options.to_dict(),
-                                               "format": self.bottom_bar.export_format()})
+                                               "format": self.top_bar.export_format()})
         start = self.source_path.parent if self.source_path else None
         dlg = BatchDialog(self.model.snapshot(), opts, start, self)
         if self.source_path is not None:

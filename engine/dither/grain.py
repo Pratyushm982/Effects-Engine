@@ -1,4 +1,4 @@
-"""Error diffusion ("Grain" family): textbook kernels (D5), one method each.
+"""Error diffusion family: textbook kernels (D5), one method each.
 
 Kernel data: Floyd–Steinberg, Jarvis–Judice–Ninke, Stucki, Burkes, Sierra,
 Stevenson–Arce and Atkinson are the published kernels; Diagonal, Kist, Pigeon,
@@ -184,7 +184,7 @@ def _make(key: str, label: str, summary: str, order: int, more: bool):
             return diffuse(work, color, p, [taps(key, p["grain_size"])])
 
     _ED.__name__ = _ED.__qualname__ = "ED_" + key
-    return effect(id=f"dither.{key}", label=label, category="Grain", stage="dither",
+    return effect(id=f"dither.{key}", label=label, category="Error diffusion", stage="dither",
                   summary=summary, order=order, more=more, time_budget_s=1.5,
                   scale_tolerance=0.08)(_ED)
 

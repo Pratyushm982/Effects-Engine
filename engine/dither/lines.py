@@ -51,7 +51,7 @@ DIRS4 = {"horizontal": "Horizontal", "vertical": "Vertical", "diag_up": "Diagona
          "diag_down": "Diagonal down"}
 
 
-@effect(id="dither.line_screen", label="Line Screen", category="Lines", stage="dither", order=1,
+@effect(id="dither.line_screen", label="Line Screen", category="Lines & modulation", stage="dither", order=1,
         summary="Parallel lines that thicken with darkness", time_budget_s=0.5)
 class LineScreen:
     """An engraving-style line screen: one line per step, as thick as the tone."""
@@ -75,7 +75,7 @@ class LineScreen:
 
 
 # -- Crosshatch -------------------------------------------------------------------
-@effect(id="dither.crosshatch", label="Crosshatch", category="Lines", stage="dither", order=2,
+@effect(id="dither.crosshatch", label="Crosshatch", category="Lines & modulation", stage="dither", order=2,
         summary="Pen-and-ink hatching, more layers in shadows", time_budget_s=0.5)
 class Crosshatch:
     """Hatching: each darker tone adds another layer of lines."""
@@ -111,7 +111,7 @@ class Crosshatch:
 
 
 # -- Streak Diffusion ------------------------------------------------------------------
-@effect(id="dither.streaks", label="Streak Diffusion", category="Lines", stage="dither",
+@effect(id="dither.streaks", label="Streak Diffusion", category="Lines & modulation", stage="dither",
         order=3, summary="Error pushed one way: scanline or rain streaks", time_budget_s=1.5)
 class Streaks:
     """Error diffusion that only travels in one direction, so the grain lines up
@@ -158,7 +158,7 @@ class Streaks:
 
 
 # -- Wavy Lines -------------------------------------------------------------------------
-@effect(id="dither.wavy_lines", label="Wavy Lines", category="Lines", stage="dither", order=4,
+@effect(id="dither.wavy_lines", label="Wavy Lines", category="Lines & modulation", stage="dither", order=4,
         summary="Rippling lines, thick in shadows, thin in highlights", time_budget_s=0.5)
 class WavyLines:
     """A line screen bent into waves: lines thicken with darkness."""
@@ -188,7 +188,7 @@ class WavyLines:
 
 
 # -- Diagonal Streak ---------------------------------------------------------------------
-@effect(id="dither.diagonal_streak", label="Diagonal Streak", category="Lines", stage="dither",
+@effect(id="dither.diagonal_streak", label="Diagonal Streak", category="Lines & modulation", stage="dither",
         order=5, summary="Hard contrast with slanted streaks", time_budget_s=1.5)
 class DiagonalStreak:
     """Error diffusion that only travels diagonally."""
@@ -209,7 +209,7 @@ class DiagonalStreak:
 
 
 # -- Rings / Spiral / Sunburst -------------------------------------------------------------
-@effect(id="dither.rings", label="Rings", category="Lines", stage="dither", order=6,
+@effect(id="dither.rings", label="Rings", category="Lines & modulation", stage="dither", order=6,
         summary="Circles around a point, like ripples or a target", time_budget_s=0.5)
 class Rings:
     params = [Int("rings", 4, 200, 40, label="Rings"), *_centre_params(), FLOW,
@@ -227,7 +227,7 @@ class Rings:
         return apply_map(work, color, _line_dist(r + _phase(p, ctx) * period, period))
 
 
-@effect(id="dither.spiral", label="Spiral", category="Lines", stage="dither", order=7,
+@effect(id="dither.spiral", label="Spiral", category="Lines & modulation", stage="dither", order=7,
         summary="Lines winding out from a point", time_budget_s=0.5)
 class Spiral:
     params = [Int("turns", 4, 200, 40, label="Turns"),
@@ -247,7 +247,7 @@ class Spiral:
         return apply_map(work, color, _line_dist(r / period - p["arms"] * th + _phase(p, ctx), 1.0))
 
 
-@effect(id="dither.sunburst", label="Sunburst", category="Lines", stage="dither", order=8,
+@effect(id="dither.sunburst", label="Sunburst", category="Lines & modulation", stage="dither", order=8,
         summary="Rays fanning out from a point", time_budget_s=0.5)
 class Sunburst:
     params = [Int("rays", 16, 360, 96, label="Rays"), Int("angle", -180, 180, 0, unit="°",
@@ -301,7 +301,7 @@ def wave_field(t: np.ndarray, axis: str, spacing: float, waves: float, amp: floa
     return np.clip(out, 0.0, 1.0).astype(np.float32)
 
 
-@effect(id="dither.wave_lines", label="Wave Scanlines", category="Lines", stage="dither",
+@effect(id="dither.wave_lines", label="Wave Scanlines", category="Lines & modulation", stage="dither",
         order=9, summary="Scanlines bent by a wave that darken the picture",
         time_budget_s=0.8)
 class WaveScanlines:

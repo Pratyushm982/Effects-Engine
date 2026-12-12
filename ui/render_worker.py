@@ -1,7 +1,7 @@
 """Preview rendering off the UI thread.
 
-`PreviewRenderer` debounces requests (about 60 ms) and hands only the latest
-one to a `RenderWorker` thread. While the worker is busy, newer requests
+`PreviewRenderer` throttles requests (at most one every ~40 ms, so a slider
+drag keeps updating) and hands only the latest one to a `RenderWorker` thread. While the worker is busy, newer requests
 replace the pending one, so stale renders are skipped (latest wins) and the UI
 thread never waits for the engine. Each result carries a generation number;
 results older than the newest shown one are dropped.
@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, QThread, QTimer, Signal
 
 import engine
 
-DEBOUNCE_MS = 60
+DEBOUNCE_MS = 40     # throttle interval: the first change starts it, later ones join it
 PREVIEW_LONG_EDGE = 1600
 
 
@@ -110,7 +110,9 @@ class PreviewRenderer(QObject):
         if immediate:
             self._timer.stop()
             self._fire()
-        else:
+        elif not self._timer.isActive():
+            # Throttle, not debounce: a continuous drag must not keep pushing
+            # the render back, or the preview only updates when the drag stops.
             self._timer.start()
 
     def _fire(self):

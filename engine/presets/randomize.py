@@ -4,14 +4,19 @@
   ones (a window of about a third of each slider's range; sizes with a wide
   range move on a log scale). Choices sometimes change, switches sometimes
   flip. The Color group is left to `random_palette`.
-- `random_palette`: a random library palette or gradient for an effect that
-  has a palette or gradient picker (dithers switch to Color output).
+- `random_palette`: new colors for an effect that has a palette or gradient
+  picker: a library palette or gradient (never the one already picked) or, for
+  dithers, sometimes a freshly generated palette. Dithers switch to Color
+  output and match by brightness, so the new colors show on any picture
+  (nearest-color matching on a gray picture would pick only grays).
 - `random_method`: a random dither method.
 - `variations`: n copies of a stack with the chosen layer shuffled (and its
-  colors re-rolled for some), for the variations grid (E2).
+  colors re-rolled for some), for the variations grid (E2). Each copy differs
+  from the original and from the others.
 """
 from __future__ import annotations
 
+import colorsys
 import copy
 import math
 
@@ -70,33 +75,69 @@ def _library_choices(spec):
     return [p for p in spec.params if getattr(p, "library", None)]
 
 
-def random_palette(effect_id: str, params: dict, seed: int) -> dict:
-    """Pick a random library palette or gradient (effects without a palette or
-    gradient picker are returned unchanged)."""
-    spec = get_effect(effect_id)
+SCHEMES = {"analogous": (0, 30, -30, 60), "complementary": (0, 180, 20, 200),
+           "triad": (0, 120, 240, 60), "split": (0, 150, 210, 30)}
+
+
+def generated_palette(rng: np.random.Generator) -> list[str]:
+    """3-6 colors from a random color scheme, dark to light."""
+    n = int(rng.integers(3, 7))
+    base = float(rng.uniform(0, 360))
+    offs = SCHEMES[str(rng.choice(list(SCHEMES)))]
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        h = ((base + offs[i % len(offs)] + rng.uniform(-8, 8)) % 360) / 360
+        lum = 0.08 + 0.86 * t
+        sat = float(rng.uniform(0.45, 0.95)) * (1 - 0.5 * abs(t - 0.5))
+        r, g, b = colorsys.hls_to_rgb(h, lum, sat)
+        out.append("#%02x%02x%02x" % (round(r * 255), round(g * 255), round(b * 255)))
+    return out
+
+
+def _roll_palette(spec, params: dict, rng: np.random.Generator) -> dict:
     pm = spec.param_map
-    rng = _rng(seed)
     out = dict(params)
     choices = _library_choices(spec)
-    if not choices:
-        return out
-    if "color_mode" in pm and "source" in pm:          # a dither's Color group
+    dither = "color_mode" in pm and "source" in pm
+    if dither:                                         # a dither's Color group
         out["color_mode"] = "color"
         out["color_limit"] = "palette"
         out["source"] = "gradient" if rng.random() < 0.3 else "palette"
         kind = out["source"]
         if "match" in pm:
-            out["match"] = "brightness" if rng.random() < 0.6 else "nearest"
+            out["match"] = "brightness"
+        if "ranges" in pm:
+            out["ranges"] = []
         if kind == "gradient" and "count" in pm:
             out["count"] = int(rng.integers(3, 9))
         choices = [p for p in choices if p.library[0] == kind]
+        if kind == "palette" and "colors" in pm and rng.random() < 0.5:
+            out["palette"] = "custom"
+            out["colors"] = generated_palette(rng)
+            return out
     for p in choices:
-        opts = [o for o in p.options if o != "custom"]
+        opts = [o for o in p.options if o != "custom" and o != params.get(p.name)]
         if not opts:
             continue
         pick = str(rng.choice(opts))
         out[p.name] = pick
         out.update(copy.deepcopy(p.fills.get(pick, {})))
+    return out
+
+
+def random_palette(effect_id: str, params: dict, seed: int) -> dict:
+    """New colors (see the module notes); effects without a palette or
+    gradient picker are returned unchanged."""
+    spec = get_effect(effect_id)
+    if not _library_choices(spec):
+        return dict(params)
+    rng = _rng(seed)
+    out = _roll_palette(spec, params, rng)
+    for _ in range(4):                                 # never "new" colors equal to the old
+        if out != params:
+            break
+        out = _roll_palette(spec, params, rng)
     return out
 
 
@@ -114,15 +155,24 @@ def variations(settings: dict, node_id: str, n: int = 6, seed: int = 1,
     base = next((x for x in settings["stack"] if x["id"] == node_id), None)
     if base is None:
         raise KeyError(f"no node {node_id!r} in the stack")
-    out = []
+    has_colors = bool(_library_choices(get_effect(base["effect"])))
+    out, seen = [], [base["params"]]
     for i in range(n):
         s = copy.deepcopy(settings)
         node = next(x for x in s["stack"] if x["id"] == node_id)
         k = seed * 1009 + i * 7919
-        if mode in ("settings", "both"):
-            node["params"] = shuffle_params(node["effect"], node["params"], k)
-        if mode == "palette" or (mode == "both" and i % 2 == 1):
-            node["params"] = random_palette(node["effect"], node["params"], k + 1)
+        for attempt in range(8):                       # each copy must look different
+            params = base["params"]
+            if mode in ("settings", "both"):
+                params = shuffle_params(base["effect"], params, k, amount=0.5)
+            if has_colors and (mode == "palette" or (mode == "both" and (
+                    i % 2 == 1 or attempt >= 2))):
+                params = random_palette(base["effect"], params, k + 1)
+            if params not in seen:
+                break
+            k += 104729
+        node["params"] = params
+        seen.append(params)
         out.append(s)
     return out
 

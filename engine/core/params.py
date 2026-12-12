@@ -246,9 +246,14 @@ class Gradient(Param):
         return stops
 
 
-def even_cuts(parts: int) -> list[float]:
-    """Cut points (0-100) that split 0-100 into `parts` equal parts."""
+def even_cuts(parts: int, spacing: str = "even") -> list[float]:
+    """Cut points (0-100) that split 0-100 into `parts` parts. "even": equal
+    parts. "ramp": where a dark-to-light ramp of `parts` colors changes from one
+    color to the next on its own (half-size end parts), so these cuts change
+    nothing (see Splits)."""
     parts = max(1, int(parts))
+    if spacing == "ramp" and parts > 1:
+        return [round(100.0 * (i - 0.5) / (parts - 1), 2) for i in range(1, parts)]
     return [round(100.0 * i / parts, 2) for i in range(1, parts)]
 
 
@@ -256,12 +261,18 @@ class Splits(Param):
     """Ascending cut points in 0-100 that split a range into parts (e.g. where
     each tone band starts). `count_param` names the param that holds the number
     of parts: a list of a different length than that count minus one means
-    "split evenly" (see `cuts_for`), so changing the count never breaks it."""
+    "split evenly" (see `cuts_for`), so changing the count never breaks it.
+    `count_param` may also be a dict {"by": param, value: count param, ...}
+    when the count lives in different params (the UI reads it; a list-valued
+    count param counts its items). `spacing` is how the default split is laid
+    out ("even" or "ramp", see `even_cuts`)."""
 
     type_name = "splits"
 
-    def __init__(self, name, default, *, count_param="", min_gap=1.0, max_cuts=16, **kw):
+    def __init__(self, name, default, *, count_param="", min_gap=1.0, max_cuts=16,
+                 spacing="even", **kw):
         self.count_param, self.min_gap, self.max_cuts = count_param, float(min_gap), max_cuts
+        self.spacing = spacing
         super().__init__(name, default, **kw)
 
     def validate(self, value):
@@ -279,15 +290,15 @@ class Splits(Param):
         return [self.default, []]
 
     @staticmethod
-    def cuts_for(value, parts: int) -> list[float]:
+    def cuts_for(value, parts: int, spacing: str = "even") -> list[float]:
         """The cut points to use for `parts` parts: `value` if it has the right
-        length, otherwise an even split."""
+        length, otherwise the default split."""
         parts = max(1, int(parts))
-        return list(value) if len(value) == parts - 1 else even_cuts(parts)
+        return list(value) if len(value) == parts - 1 else even_cuts(parts, spacing)
 
     def schema(self):
         d = super().schema()
-        d.update(min_gap=self.min_gap, max_cuts=self.max_cuts)
+        d.update(min_gap=self.min_gap, max_cuts=self.max_cuts, spacing=self.spacing)
         if self.count_param:
             d["count_param"] = self.count_param
         return d

@@ -261,9 +261,9 @@ def band_of(need: np.ndarray, p: dict) -> tuple[np.ndarray, int]:
 
 
 # -- effect ---------------------------------------------------------------------------
+BAND_COLORS = ["#f2c14e", "#f78154", "#4d9078", "#b4436c", "#3d5a80", "#1b1b3a"]
 BAND_DEFAULTS = [("none", 60), ("circle", 45), ("plus", 85), ("heart", 115),
                  ("star", 110), ("square", 125)]
-BAND_COLORS = ["#f2c14e", "#f78154", "#4d9078", "#b4436c", "#3d5a80", "#1b1b3a"]
 
 
 def _band_head_params():
@@ -284,7 +284,6 @@ def _band_head_params():
 
 def _band_params():
     out = []
-    mixable = [s for s in BAND_SHAPES if s != "none"]
     for k in range(1, MAX_BANDS + 1):
         g = f"Band {k}"
         cond = {"mode": ["bands"]}
@@ -298,27 +297,26 @@ def _band_params():
                     show_if=cond, help="Shape size, as a share of the cell."),
                 Int(f"band_{k}_angle", -180, 180, 0, unit="°", label="Turn", group=g,
                     show_if=cond, help="Extra rotation for this band, on top of Orientation."),
-                Choice(f"band_{k}_mix", list(BAND_SHAPES), "none", label="Mix in", group=g,
-                       labels=BAND_SHAPES, show_if=cond,
-                       help="A second shape scattered at random among this band's cells."),
-                pct(f"band_{k}_mix_share", 50, "Mix share", group=g,
-                    show_if={f"band_{k}_mix": mixable},
-                    help="How many of the band's cells draw the Mix in shape."),
                 Color(f"band_{k}_color", BAND_COLORS[k - 1], label="Color", group=g,
-                      show_if={**cond, "band_colors": [True]})]
+                      show_if={**cond, "band_colors": [True]},
+                      help="This band's color (with Color per band on).")]
     return out
 
 
-@effect(id="dither.shapes", label="Shape Dither", category="Print & dots", stage="dither",
+MIXABLE = [s for s in BAND_SHAPES if s != "none"]
+
+
+@effect(id="dither.shapes", label="Shape Dither", category="Halftone", stage="dither",
         aliases=("dither.emoji",),  # Emoji Mosaic was replaced by this (D45)
-        order=10, time_budget_s=2.0, version=2,
+        order=10, time_budget_s=2.0, version=3,
         summary="A grid of shapes of your choice: hearts, stars, lines, a character or an image")
 class ShapeDither:
     """The picture redrawn as a grid of shapes. One shape: every cell draws the
     same shape, its area growing with the cell's tone. Tone bands: the tone
     range is split into 2-6 bands (with adjustable ranges) and each band draws
-    its own shape at its own size, turn and (optionally) color, with an
-    optional second shape mixed in at random. Custom shapes (3 slots): typed
+    its own shape at its own size and turn. A second shape can be mixed in at
+    random (one setting for the whole layer). Colors come from the Color
+    group, or each band gets its own color (Color per band). Custom shapes (3 slots): typed
     characters (any symbol a Windows font has) or an image file (its opaque
     part, or its dark part when it has no transparency)."""
 
@@ -327,11 +325,20 @@ class ShapeDither:
                labels={"size": "One shape, sized by tone", "bands": "A shape per tone band"}),
         Choice("shape", list(SHAPES), "heart", label="Shape", labels=SHAPES,
                show_if={"mode": ["size"]}),
-        Int("min_size", 0, 160, 0, unit="%", label="Smallest", show_if={"mode": ["size"]},
-            help="Size of the shapes in the lightest areas, as a share of the cell."),
-        Int("max_size", 10, 160, 110, unit="%", label="Largest", show_if={"mode": ["size"]},
-            help="Size of the shapes in the darkest areas. Above 100% shapes overlap."),
+        Int("min_size", 0, 160, 0, unit="%", label="Size in light areas",
+            show_if={"mode": ["size"]},
+            help="How big shapes are where the picture is lightest (0% = no shape there), "
+                 "as a share of the cell. Raise it to fill light areas with small shapes."),
+        Int("max_size", 10, 160, 110, unit="%", label="Size in dark areas",
+            show_if={"mode": ["size"]},
+            help="How big shapes are where the picture is darkest. Above 100% shapes "
+                 "overlap. Between the two, size follows the tone."),
         *_band_head_params(),
+        Choice("mix", list(BAND_SHAPES), "none", label="Mix in", labels=BAND_SHAPES,
+               help="A second shape scattered at random among all the shapes, at their "
+                    "size and turn (in every band)."),
+        pct("mix_share", 30, "Mix share", show_if={"mix": MIXABLE},
+            help="How many of the cells draw the Mix in shape instead."),
         Float("cell", 3, 200, 14, step=1, pixel_unit=True, unit="px", label="Cell size",
               help="Distance between shapes, in image pixels."),
         Choice("layout", ["grid", "offset"], "grid", label="Layout",
@@ -368,7 +375,8 @@ class ShapeDither:
     @staticmethod
     def migrate(p: dict, from_version: int) -> dict:
         """v1 had one Character and one Image shape (custom_char, custom_image);
-        v2 has three custom slots that each hold characters or an image path."""
+        v2 has three custom slots that each hold characters or an image path.
+        v3: one Mix in for the whole layer (was one per band); band colors stay."""
         if from_version < 2:
             old = {"character": ("custom_1", p.pop("custom_char", None)),
                    "image": ("custom_2", p.pop("custom_image", None))}
@@ -378,6 +386,12 @@ class ShapeDither:
             for slot, text in old.values():
                 if text:
                     p[slot] = text
+        if from_version < 3:
+            for k in range(1, MAX_BANDS + 1):
+                mix = p.pop(f"band_{k}_mix", "none")
+                share = p.pop(f"band_{k}_mix_share", 50)
+                if mix not in (None, "none") and p.get("mix", "none") == "none":
+                    p["mix"], p["mix_share"] = mix, share
         return p
 
     def apply(self, img, p, ctx):
@@ -426,10 +440,8 @@ class ShapeDither:
             # shape area grows with the tone, from Smallest to Largest
             size = np.where(need > 0.01, lo + (hi - lo) * np.sqrt(need), 0.0).astype(np.float32)
             shape_idx[:] = key_index(shape_key(p["shape"], p))
-            band = np.zeros((rows, cols), np.int32)
         else:
             band, n = band_of(need, p)
-            mix_u = (jit[4] + 1.0) * 0.5
             for b in range(n):
                 k = b + 1
                 sel = band == b
@@ -437,12 +449,16 @@ class ShapeDither:
                     continue
                 size[sel] = p[f"band_{k}_size"] / 100.0
                 ang[sel] += p[f"band_{k}_angle"]
-                alt = sel & (mix_u < p[f"band_{k}_mix_share"] / 100.0) \
-                    if p[f"band_{k}_mix"] != "none" else np.zeros_like(sel)
-                for name, cells in ((p[f"band_{k}"], sel & ~alt), (p[f"band_{k}_mix"], alt)):
-                    key = shape_key(name, p)
-                    if key is not None and cells.any():
-                        shape_idx[cells] = key_index(key)
+                key = shape_key(p[f"band_{k}"], p)
+                if key is not None:
+                    shape_idx[sel] = key_index(key)
+        mix_key = shape_key(p["mix"], p) if p["mix"] != "none" else None
+        if mix_key is not None:
+            # one Mix in for the whole layer: random cells (that draw a shape)
+            # swap to the mix shape, keeping their size and turn
+            alt = (shape_idx >= 0) & ((jit[4] + 1.0) * 0.5 < p["mix_share"] / 100.0)
+            if alt.any():
+                shape_idx[alt] = key_index(mix_key)
         sj = p["size_jitter"] / 100.0
         if sj:
             size = size * (1.0 + jit[2] * sj * 0.6)

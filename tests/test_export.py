@@ -155,13 +155,16 @@ def test_extension_fixed_to_format(tmp_path, photo):
 def test_cli_render_options(tmp_path):
     from engine.cli import main
     out = tmp_path / "r.png"
-    assert main(["render", str(ROOT / "assets" / "test.jpg"), "--settings",
+    assert main(["render", str(ROOT / "tests" / "data" / "sample.jpg"), "--settings",
                  str(ROOT / "tests" / "data" / "p3_palette4.json"), "--out", str(out),
                  "--scale", "0.2", "--upscale", "2", "--dpi", "72", "--transparent"]) == 0
     back = engine.load_image(out)
     assert back.shape[2] == 4 and back.shape[0] % 2 == 0
-    assert main(["render", str(ROOT / "assets" / "test.jpg"), "--preset", "light-dreamy-bloom",
-                 "--out", str(tmp_path / "x.svg"), "--scale", "0.2"]) == 2
+    # a full-color result (more than 256 colors) can't be an SVG
+    noisy = tmp_path / "noisy.png"
+    engine.save_image(np.random.default_rng(0).integers(0, 256, (64, 64, 3), dtype=np.uint8), noisy)
+    assert main(["render", str(noisy), "--preset", "light-dreamy-bloom",
+                 "--out", str(tmp_path / "x.svg")]) == 2
 
 
 # -- UI ------------------------------------------------------------------------------------
@@ -183,14 +186,14 @@ def window(app):
     app.processEvents()
 
 
-def test_bottom_bar_lists_every_format(window):
-    bb = window.bottom_bar
+def test_top_bar_lists_every_format(window):
+    bb = window.top_bar
     assert [bb.format.itemData(i) for i in range(bb.format.count())] == \
         list(engine.EXPORT_FORMATS)
 
 
 def test_svg_only_for_flat_results(window):
-    svg = window.bottom_bar.format.model().item(window.bottom_bar.format.findData("svg"))
+    svg = window.top_bar.format.model().item(window.top_bar.format.findData("svg"))
     window.wait_for_preview(60)
     assert not svg.isEnabled()                       # a photo
     window.model.set_settings(engine.load_settings(ROOT / "tests" / "data" / "p3_palette4.json"))
@@ -219,7 +222,7 @@ def test_export_options_dialog(window, tmp_path):
     dlg.upscale.setValue(3)
     dlg.png_depth.setCurrentIndex(dlg.png_depth.findData("16"))
     window.apply_export_options(dlg.options())
-    assert window.bottom_bar.export_format() == "png"
+    assert window.top_bar.export_format() == "png"
     assert window.export(tmp_path / "o.png", wait=True)
     back = engine.load_image(tmp_path / "o.png")
     assert back.shape[:2] == (96 * 3, 128 * 3)

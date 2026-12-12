@@ -166,7 +166,7 @@ def test_gif_limit_and_bad_suffix(tmp_path):
 def test_still_animation_to_mp4(tmp_path):
     s = json.loads((DATA / "p17_animate_wave.json").read_text())
     s["animate"]["frames"] = 6
-    img = engine.load_image("assets/test.jpg")
+    img = engine.load_image("tests/data/sample.jpg")
     src = engine.StillFrames(img[:200, :300], 6, s["animate"]["fps"])
     out = export_animation(src, s, tmp_path / "w.mp4")
     info = video_info(out)

@@ -289,7 +289,7 @@ def test_negative_vignette_lightens_and_color_vignette_tints():
 # -- the looks ------------------------------------------------------------------------------
 def _time_stack(name):
     s = json.loads((DATA / name).read_text())
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     engine.render(img, s)                          # warm-up (JIT, lookup tables)
     t0 = time.perf_counter()
     out = engine.render(img, s)

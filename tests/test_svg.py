@@ -116,7 +116,7 @@ def test_upscale_and_transparent_through_export(dither4, tmp_path):
 
 def test_full_size_speed(tmp_path):
     import time
-    img = engine.render(engine.load_image(ROOT / "assets" / "test.jpg"),
+    img = engine.render(engine.load_image(ROOT / "tests" / "data" / "sample.jpg"),
                         engine.load_settings(ROOT / "tests" / "data" / "p3_palette4.json"))
     SvgPlan(img[:50, :50])                          # compile
     t = time.perf_counter()

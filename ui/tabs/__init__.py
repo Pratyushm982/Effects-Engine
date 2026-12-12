@@ -1,5 +1,2 @@
-"""Sidebar tabs."""
-from .effects_tab import EffectsTab  # noqa: F401
+"""Parts of the Presets window."""
 from .presets_tab import PresetsTab  # noqa: F401
-from .source_tab import SourceTab  # noqa: F401
-from .stack_tab import StackTab  # noqa: F401

@@ -45,7 +45,7 @@ def _search(halftone, cep, cpp, r, passes):
     return halftone
 
 
-@effect(id="dither.dbs", label="Direct Binary Search", category="Grain", stage="dither",
+@effect(id="dither.dbs", label="Direct Binary Search", category="Noise & space-filling", stage="dither",
         order=7, summary="Refined, very even black-and-white grain", time_budget_s=3.0)
 class DirectBinarySearch:
     params = [Choice("filter", list(SIGMAS), "2", label="Objective filter",

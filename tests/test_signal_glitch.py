@@ -185,8 +185,8 @@ def test_reverse_flips_the_order():
 
 
 def test_pixel_sort_full_size_under_2_seconds():
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
-    assert img.shape[:2] == (2245, 1587)
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
+    assert img.shape[:2] == (1442, 1920)
     for params in ({}, {"interval": "whole"}, {"interval": "random", "direction": "down"}):
         s = settings("glitch.pixel_sort", **params)
         engine.render(img, s)                      # warm-up (JIT)
@@ -283,7 +283,7 @@ def test_row_jitter_shifts_rows_sideways():
 # -- the stack ------------------------------------------------------------------------------
 def test_p11_vhs_glitch_stack():
     s = json.loads((DATA / "p11_vhs_glitch.json").read_text())
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     a = engine.render(img, s)
     assert a.shape == img.shape
     assert (a == engine.render(img, s)).all()       # seeded

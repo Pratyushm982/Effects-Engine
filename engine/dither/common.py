@@ -26,7 +26,7 @@ from engine.color.gradients import get_gradient, gradient_ids, gradient_labels, 
 from engine.color.palettes import get_palette, palette_ids, palette_labels, to_array
 from engine.color.quantize import sort_by_lightness
 from engine.color.space import luma, srgb_to_oklab
-from engine.core.params import Bool, Choice, Color, Float, Gradient, Int, Palette
+from engine.core.params import Bool, Choice, Color, Float, Gradient, Int, Palette, Splits
 
 G = "Color"
 DEFAULT_PALETTE = "ember5"
@@ -111,6 +111,11 @@ COLOR_PARAMS = [
                                            "brightness": "By brightness"},
            show_if={"source": ["image", "palette"]},
            help="By brightness uses the palette as a dark-to-light ramp, like a gradient map."),
+    Splits("ranges", [], group=G, label="Color ranges", spacing="ramp", min_gap=1.0,
+           count_param={"by": "source", "palette": "colors", "image": "count"},
+           show_if={"match": ["brightness"]},
+           help="How much of the dark-to-light range each color takes. Drag a divider to "
+                "give a color more or less; double-click the bar to reset."),
     Choice("distance", ["oklab", "rgb"], "oklab", group=G, advanced=True, label="Color distance",
            labels={"oklab": "Perceptual (Oklab)", "rgb": "RGB"}, show_if={"match": ["nearest"]}),
     Choice("bit_depth", list(BIT_DEPTHS), "rgb565", group=G, label="Bit depth",
@@ -161,7 +166,7 @@ def details(columns=True, scale_default=1, bias=True) -> list:
 ED_PARAMS = [
     pct("amount", 100, "Diffusion amount",
         help="How much of each pixel's error is passed on. Lower = flatter, posterized."),
-    Int("grain_size", 1, 3, 1, unit="×", label="Grain size",
+    Int("grain_size", 1, 8, 1, unit="×", label="Grain size",
         help="Spreads the error further, for bigger, clumpier grain."),
     Int("line_emphasis", -100, 100, 0, label="Line emphasis",
         help="Sharpen edges before dithering (+) or soften them (−)."),
@@ -278,6 +283,24 @@ def working_size(p: dict, h: int, w: int) -> tuple[int, int]:
     return max(1, round(h / s)), max(1, round(w / s))
 
 
+def apply_ranges(work: np.ndarray, color: ColorSpec, p: dict) -> np.ndarray:
+    """Color ranges (By brightness matching): stretch the tone so that color i
+    of the ramp covers the i-th part of 0-100 % set by the `ranges` cut points.
+    An empty list (or one that doesn't fit the palette) changes nothing."""
+    cuts = p.get("ranges") or []
+    n = color.size
+    if (color.kind != "ramp" or p.get("match") != "brightness" or p.get("color_mode") != "color"
+            or p.get("source") == "gradient" or n < 2 or len(cuts) != n - 1):
+        return work
+    natural = [100.0 * (i - 0.5) / (n - 1) for i in range(1, n)]
+    if all(abs(a - b) < 0.011 for a, b in zip(sorted(cuts), natural)):
+        return work               # the default split: nothing to change
+    src = np.array([0.0, *sorted(cuts), 100.0], np.float32) / 100.0
+    dst = np.array([0.0, *natural, 100.0], np.float32) / 100.0
+    t = np.interp(tone(work), src, dst).astype(np.float32)
+    return np.repeat(t[..., None], 3, axis=2)
+
+
 def run_dither(img: np.ndarray, p: dict, ctx, core, *, bias_in_core: bool = False,
                resize_back=cv2.INTER_NEAREST) -> np.ndarray:
     """Grayscale, color resolution, line emphasis, threshold bias and working size
@@ -292,6 +315,7 @@ def run_dither(img: np.ndarray, p: dict, ctx, core, *, bias_in_core: bool = Fals
     work = cv2.resize(src, (sw, sh), interpolation=cv2.INTER_AREA) if (sh, sw) != (h, w) else src
     work = emphasize(np.ascontiguousarray(work, dtype=np.float32),
                      p.get("line_emphasis", 0) / 100.0)
+    work = apply_ranges(work, color, p)
     if not bias_in_core and p.get("threshold_bias"):
         work = work + np.float32(p["threshold_bias"] / 255.0)
     # "_work_scale": working size / render size, to turn pixel sizes into work pixels

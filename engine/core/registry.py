@@ -23,7 +23,8 @@ from .params import Param
 STAGES = ("source", "dither", "effect")
 
 # Picker order of categories (unlisted categories follow alphabetically).
-CATEGORY_ORDER = ["Grain", "Retro pixels", "Print & dots", "Lines", "Drawing", "Text",
+CATEGORY_ORDER = ["Error diffusion", "Noise & space-filling", "Ordered & threshold", "Pattern",
+                  "Halftone", "Lines & modulation", "Drawing", "ASCII / text",
                   "Glitch dither", "Tone", "Color", "Light", "Texture", "Signal", "Glitch", "Time"]
 
 # Old effect ids that were renamed: old -> new. Effect ids never change otherwise.

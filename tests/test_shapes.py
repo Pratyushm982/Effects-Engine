@@ -59,13 +59,13 @@ def test_crisp_edges_use_only_ink_and_paper_and_smooth_do_not():
     assert len(np.unique(smooth[..., 0])) > 2
 
 
-def test_tone_bands_draw_their_shapes_and_colors():
+def test_tone_bands_draw_their_shapes_in_the_color_groups_ink():
     s = settings(mode="bands", bands=2, band_1="none", band_2="square", band_2_size=100,
-                 band_colors=True, band_2_color="#ff0000", cell=8)
+                 dark="#ff0000", cell=8)
     out = engine.render(ramp(), s)
     # light half: band 1 is "none", so only paper
     assert (out[:, -40:] == 255).all()
-    # dark half: red squares
+    # dark half: squares in the Color group's ink (Color per band is off)
     assert (out[:, :40] == [255, 0, 0]).all(-1).mean() > 0.8
 
 
@@ -158,35 +158,55 @@ def test_band_turn_rotates_only_that_band():
     assert np.array_equal(a[:, -60:], b[:, -60:])        # band 1 (none) untouched
 
 
-def test_mix_in_scatters_a_second_shape_through_a_band():
+def test_one_mix_in_scatters_a_second_shape_through_every_band():
     plain = engine.render(ramp(), band_settings(band_2="square"))
-    off = engine.render(ramp(), band_settings(band_2="square", band_2_mix="none",
-                                              band_2_mix_share=80))
+    off = engine.render(ramp(), band_settings(band_2="square", mix="none", mix_share=80))
     assert np.array_equal(plain, off)
-    half = engine.render(ramp(), band_settings(band_2="square", band_2_mix="ring"))
-    all_mix = engine.render(ramp(), band_settings(band_2="square", band_2_mix="ring",
-                                                  band_2_mix_share=100))
+    half = engine.render(ramp(), band_settings(band_2="square", mix="ring"))
+    all_mix = engine.render(ramp(), band_settings(band_2="square", mix="ring", mix_share=100))
     rings = engine.render(ramp(), band_settings(band_2="ring"))
     assert np.array_equal(all_mix, rings)
     assert ink_share(rings) < ink_share(half) < ink_share(plain)
-    # "none" as the main shape with a mix leaves some cells empty
-    sparse = engine.render(ramp(), band_settings(band_2="none", band_2_mix="square",
-                                                 band_2_mix_share=30))
-    assert 0 < ink_share(sparse) < ink_share(plain) * 0.6
-    s = band_settings(band_2="square", band_2_mix="ring")
+    # empty cells (a "none" band) stay empty: the mix only swaps drawn shapes
+    empty = engine.render(ramp(), band_settings(band_2="none", mix="square", mix_share=100))
+    assert ink_share(empty) == 0
+    s = band_settings(band_2="square", mix="ring")
     assert np.array_equal(engine.render(ramp(), s), engine.render(ramp(), s))   # repeatable
+    # the same Mix in works with one shape sized by tone
+    one = engine.render(ramp(), settings(shape="square", cell=8))
+    mixed = engine.render(ramp(), settings(shape="square", cell=8, mix="ring", mix_share=100))
+    assert ink_share(mixed) < ink_share(one)
 
 
-def test_six_bands_each_draw_their_own_color():
-    cols = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#ff00ff", "#00ffff"]
-    p = dict(mode="bands", bands=MAX_BANDS, band_colors=True, cell=6,
+def test_colors_come_from_the_color_group_in_every_band():
+    p = dict(mode="bands", bands=MAX_BANDS, cell=6, color_mode="color", source="palette",
+             palette="custom", colors=["#ff0000", "#00ff00", "#0000ff", "#ffffff"],
              **{f"band_{k}": "square" for k in range(1, 7)},
-             **{f"band_{k}_size": 100 for k in range(1, 7)},
-             **{f"band_{k}_color": c for k, c in zip(range(1, 7), cols)})
+             **{f"band_{k}_size": 100 for k in range(1, 7)})
     out = engine.render(ramp(96, 384), settings(**p))
     seen = {tuple(c) for c in out.reshape(-1, 3)}
-    for c in cols:
-        assert tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) in seen, c
+    assert seen <= {(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)}
+
+
+def test_v2_per_band_mix_and_colors_migrate_to_v3():
+    w = []
+    s = engine.validate_settings({"stack": [{"effect": "dither.shapes", "version": 2, "params": {
+        "mode": "bands", "band_colors": True, "band_2_color": "#ff0000",
+        "band_3_mix": "star", "band_3_mix_share": 40}}]}, w)
+    p = s["stack"][0]["params"]
+    assert (p["mix"], p["mix_share"]) == ("star", 40)
+    assert p["band_colors"] is True and p["band_2_color"] == "#ff0000"
+    assert "band_3_mix" not in p
+    assert not w
+
+
+def test_color_per_band_paints_each_band_its_own_color():
+    s = settings(mode="bands", bands=2, band_1="square", band_2="square", band_1_size=100,
+                 band_2_size=100, band_colors=True, band_1_color="#00ff00",
+                 band_2_color="#0000ff", cell=8)
+    out = engine.render(ramp(), s)
+    assert (out[:, -40:] == [0, 255, 0]).all(-1).mean() > 0.6
+    assert (out[:, :40] == [0, 0, 255]).all(-1).mean() > 0.6
 
 
 def test_v1_character_and_image_shapes_migrate_to_custom_slots():

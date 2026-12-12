@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import QWidget
 
 ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.02, 32.0, 1.25
@@ -54,7 +54,8 @@ class Canvas(QWidget):
         self.offset = QPointF(0, 0)  # top-left of the image in widget coords
         self.fit_mode = True
         self._drag = None
-        self.placeholder = "Drop an image here, paste it (Ctrl+V) or click Open"
+        self.placeholder = "Drop an image, GIF or video here"
+        self.placeholder_hint = "or click Open (Ctrl+O), or paste one (Ctrl+V)"
         self._arr: np.ndarray | None = None        # the shown result (for the inspector)
         self._original: QPixmap | None = None
         self._orig_arr: np.ndarray | None = None
@@ -263,11 +264,25 @@ class Canvas(QWidget):
             self.fit()
 
     def paintEvent(self, _e):
+        from . import theme
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#121316"))
+        p.setRenderHint(QPainter.Antialiasing)
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(self.rect()), 12, 12)
+        p.setClipPath(clip)
+        p.fillRect(self.rect(), theme.color("canvas"))
+        p.setRenderHint(QPainter.Antialiasing, False)
         if self._pixmap is None:
-            p.setPen(QColor("#7d808c"))
-            p.drawText(self.rect(), Qt.AlignCenter, self.placeholder)
+            f = QFont(self.font())
+            f.setPointSizeF(f.pointSizeF() * 1.25)
+            f.setWeight(QFont.DemiBold)
+            p.setFont(f)
+            p.setPen(QColor("#d0d0d4"))
+            r = self.rect()
+            p.drawText(r.adjusted(0, -30, 0, -30), Qt.AlignCenter, self.placeholder)
+            p.setFont(self.font())
+            p.setPen(QColor("#8c8c92"))
+            p.drawText(r.adjusted(0, 10, 0, 10), Qt.AlignCenter, self.placeholder_hint)
             return
         w, h = self._full
         target = QRectF(self.offset.x(), self.offset.y(), w * self.zoom, h * self.zoom)

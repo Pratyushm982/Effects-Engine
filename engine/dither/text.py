@@ -97,7 +97,7 @@ def _compose(mask, small, color, p, ch, cw, h, w, cell_bg=None):
     return full
 
 
-@effect(id="dither.ascii", label="ASCII Art", category="Text", stage="dither", order=1,
+@effect(id="dither.ascii", label="ASCII Art", category="ASCII / text", stage="dither", order=1,
         summary="Text characters, outlines or braille dots", time_budget_s=1.0)
 class AsciiArt:
     """The picture redrawn with characters: by tone (denser glyphs in shadows),

@@ -1,6 +1,6 @@
-"""Variations grid (E2): six seeded re-rolls of the active layer, shown as
-small previews of the current picture. Click one to use it (one undo step);
-"More" rolls six new ones. Nothing changes until a variation is picked."""
+"""Variations grid (E2): four seeded re-rolls of the active layer in a 2 × 2
+grid, shown as previews of the current picture. Click one to use it (one
+undo step); "More" rolls four new ones. Nothing changes until a variation is picked."""
 from __future__ import annotations
 
 import cv2
@@ -12,8 +12,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QLa
 
 import engine
 
-COUNT = 6
-THUMB_EDGE = 220
+COUNT = 4
+THUMB_EDGE = 280
 MODES = [("both", "Settings and colors"), ("settings", "Settings only"),
          ("palette", "Colors only")]
 
@@ -44,18 +44,25 @@ class VariationsDialog(QDialog):
         self.small, self.scale = small_copy(source)
         self.options: list[dict] = []
         lay = QVBoxLayout(self)
-        note = QLabel("Six random takes on the current layer. Click one to use it.")
+        lay.setContentsMargins(24, 20, 24, 20)
+        lay.setSpacing(12)
+        title = QLabel("Variations")
+        title.setObjectName("dialogTitle")
+        lay.addWidget(title)
+        note = QLabel("Four random takes on the current layer. Click one to use it; "
+                      "Ctrl+Z goes back.")
         note.setObjectName("helpText")
         lay.addWidget(note)
         self.grid = QGridLayout()
-        self.grid.setSpacing(6)
+        self.grid.setSpacing(10)
         self.buttons = []
         for i in range(COUNT):
             b = QToolButton()
+            b.setObjectName("variationTile")
             b.setIconSize(QSize(THUMB_EDGE, THUMB_EDGE))
             b.setFixedSize(THUMB_EDGE + 12, THUMB_EDGE + 12)
             b.clicked.connect(lambda _=False, i=i: self.adopt(i))
-            self.grid.addWidget(b, i // 3, i % 3)
+            self.grid.addWidget(b, i // 2, i % 2)
             self.buttons.append(b)
         lay.addLayout(self.grid)
         row = QHBoxLayout()
@@ -67,8 +74,8 @@ class VariationsDialog(QDialog):
         row.addWidget(self.mode)
         row.addStretch(1)
         more = QPushButton("More")
-        more.setToolTip("Roll six new variations")
-        more.clicked.connect(lambda: self.roll(self.seed + 1))
+        more.setToolTip("Roll four new variations")
+        more.clicked.connect(lambda: self.roll(self.seed + 7919))
         row.addWidget(more)
         close = QPushButton("Close")
         close.clicked.connect(self.reject)

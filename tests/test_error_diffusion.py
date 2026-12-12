@@ -17,7 +17,8 @@ from engine.dither.noise import curve_path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(__file__).parent / "data"
-GRAIN = [s.id for s in all_effects() if s.category == "Grain"]
+GRAIN_FAMILIES = ("Error diffusion", "Noise & space-filling")  # the old Grain family
+GRAIN = [s.id for s in all_effects() if s.category in GRAIN_FAMILIES]
 KERNEL_METHODS = [f"dither.{m[0]}" for m in METHODS]
 
 
@@ -181,7 +182,7 @@ def test_p3_palette4_settings_file():
 
 @pytest.mark.parametrize("effect", GRAIN)
 def test_renders_test_jpg_fast(effect):
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     s = st(effect)
     engine.render(sample_image(), s)  # JIT warm-up
     best = min(_timed(img, s) for _ in range(2))

@@ -2,7 +2,7 @@
 the canvas, the Motion dialog (which parameters move) and the export worker
 (GIF, MP4 video, PNG sequence) with progress, time left and Cancel.
 
-A still image animates once the bottom bar's Animate button is on (the
+A still image animates once the top bar's Animate button is on (the
 settings get an `animate` block). An animated GIF, a video or an image
 sequence always plays. A video can be trimmed with In / Out (the export uses
 that range). Only the frame on screen is rendered (render on demand); playing
@@ -54,13 +54,19 @@ class PlaybackBar(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("playbackBar")
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 4, 10, 4)
-        lay.setSpacing(8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(14, 8, 14, 8)
+        outer.setSpacing(6)
+        lay = QHBoxLayout()
+        lay.setSpacing(10)
+        outer.addLayout(lay)
+        row2 = QHBoxLayout()
+        row2.setSpacing(8)
+        outer.addLayout(row2)
         self.play_button = QToolButton()
         self.play_button.setObjectName("playButton")
         self.play_button.setCheckable(True)
-        self.play_button.setText("▶")
+        self._play_icon(False)
         self.play_button.setToolTip("Play / pause (Space)")
         self.play_button.toggled.connect(self._on_play)
         lay.addWidget(self.play_button)
@@ -73,9 +79,9 @@ class PlaybackBar(QFrame):
         self.frame_label.setObjectName("paramValue")
         self.frame_label.setMinimumWidth(70)
         lay.addWidget(self.frame_label)
+        lay = row2
         self.range_label = QLabel()
         self.range_label.setObjectName("paramValue")
-        lay.addWidget(self.range_label)
         self.in_button = QToolButton()
         self.in_button.setText("In")
         self.in_button.setToolTip("Start the export at this frame")
@@ -86,6 +92,8 @@ class PlaybackBar(QFrame):
         self.out_button.setToolTip("End the export at this frame")
         self.out_button.clicked.connect(self.out_clicked)
         lay.addWidget(self.out_button)
+        lay.addWidget(self.range_label)
+        lay.addSpacing(8)
         self.frames_label = QLabel("Frames")
         lay.addWidget(self.frames_label)
         self.frames = QSpinBox()
@@ -109,12 +117,14 @@ class PlaybackBar(QFrame):
         self.seed.currentIndexChanged.connect(lambda _i: self.seed_changed.emit(
             self.seed.currentData()))
         lay.addWidget(self.seed)
+        lay.addStretch(1)
         self.motion_button = QPushButton("Motion…")
         self.motion_button.setToolTip("Choose settings that move during the loop")
         self.motion_button.clicked.connect(self.motion_clicked)
         lay.addWidget(self.motion_button)
         self.export_button = QToolButton()
-        self.export_button.setText("Export animation")
+        self.export_button.setObjectName("primaryTool")
+        self.export_button.setText("Export animation  ▾")
         self.export_button.setPopupMode(QToolButton.InstantPopup)
         menu = QMenu(self)
         self.video_action = menu.addAction("Video (MP4)…",
@@ -170,8 +180,16 @@ class PlaybackBar(QFrame):
         self.clear_range_action.setVisible(video)
         self.keep_audio.setVisible(video)
 
+    def _play_icon(self, on: bool):
+        from PySide6.QtCore import QSize
+
+        from . import icons, theme
+        self.play_button.setIcon(icons.icon("pause" if on else "play", theme.color("onAccent"),
+                                            14))
+        self.play_button.setIconSize(QSize(14, 14))
+
     def _on_play(self, on: bool):
-        self.play_button.setText("❚❚" if on else "▶")
+        self._play_icon(on)
         self.play_toggled.emit(on)
 
     def _on_slider(self, v: int):
@@ -387,11 +405,14 @@ class Playback(QObject):
         self.bar.set_values(self.animate["frames"], fps, self.animate["seed"])
         self.bar.set_count(self.count)
         self.bar.set_frame(min(self.index, self.count - 1))
-        bb = self.win.bottom_bar
+        bb = self.win.top_bar
         bb.animate_button.blockSignals(True)
         bb.animate_button.setChecked(self.active)
         bb.animate_button.blockSignals(False)
         bb.animate_button.setEnabled(self.src is None and self.win.source is not None)
+        lp = getattr(self.win, "layers_panel", None)
+        if lp is not None:
+            lp.refresh_moving()
 
     def _set(self, key, value):
         self.animate[key] = value
@@ -519,6 +540,7 @@ class Playback(QObject):
                                           "animate": {**self.animate, "tracks": tracks}})
         self.animate["tracks"] = block["animate"]["tracks"]
         self.win.schedule_render()
+        self.win.layers_panel.refresh_moving()
 
     # -- video in / out ------------------------------------------------------------------
     def set_in(self):

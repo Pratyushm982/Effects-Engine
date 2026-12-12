@@ -1,4 +1,4 @@
-"""Retro pixels family: Bayer, 4-Shade Handheld, Attribute Cells, Threshold,
+"""Ordered & threshold family (Tile Pattern and Pattern sit in Pattern): Bayer, 4-Shade Handheld, Attribute Cells, Threshold,
 Posterize and Tile Pattern."""
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def _ramp_n(color, n: int) -> np.ndarray:
 
 
 # -- Bayer ------------------------------------------------------------------------
-@effect(id="dither.bayer", label="Bayer", category="Retro pixels", stage="dither", order=1,
+@effect(id="dither.bayer", label="Bayer", category="Ordered & threshold", stage="dither", order=1,
         summary="The classic ordered pixel grid", time_budget_s=0.5)
 class Bayer:
     """Ordered dithering with a Bayer matrix: the regular cross-hatch of old screens."""
@@ -63,7 +63,7 @@ class Bayer:
 
 
 # -- 4-Shade Handheld -------------------------------------------------------------------
-@effect(id="dither.handheld", label="4-Shade Handheld", category="Retro pixels", stage="dither",
+@effect(id="dither.handheld", label="4-Shade Handheld", category="Ordered & threshold", stage="dither",
         order=2, summary="Low-res 4-shade photo like an old handheld camera", time_budget_s=0.5)
 class Handheld:
     """A tiny 4-shade photo: exposure and contrast, edge boost, a 4×4 ordered
@@ -188,7 +188,7 @@ def _cells(lab, pal_lab, groups, allowed, cw, ch, thr, flat):
     return out
 
 
-@effect(id="dither.attribute_cells", label="Attribute Cells", category="Retro pixels",
+@effect(id="dither.attribute_cells", label="Attribute Cells", category="Ordered & threshold",
         stage="dither", order=3, summary="8-bit computer look: two colors per cell",
         time_budget_s=1.0)
 class AttributeCells:
@@ -236,7 +236,7 @@ class AttributeCells:
 
 
 # -- Threshold / Posterize ---------------------------------------------------------
-@effect(id="dither.threshold", label="Threshold", category="Retro pixels", stage="dither",
+@effect(id="dither.threshold", label="Threshold", category="Ordered & threshold", stage="dither",
         order=4, summary="Hard cut to the nearest color, no texture", time_budget_s=0.4)
 class Threshold:
     """Every pixel takes the nearest output color past a threshold level."""
@@ -253,7 +253,7 @@ class Threshold:
         return apply_map(shifted, color, np.full(work.shape[:2], 0.5, np.float32))
 
 
-@effect(id="dither.posterize", label="Posterize", category="Retro pixels", stage="dither",
+@effect(id="dither.posterize", label="Posterize", category="Ordered & threshold", stage="dither",
         order=5, summary="A few flat tones, no texture", time_budget_s=0.4)
 class Posterize:
     """Flat bands of color with no dither texture."""
@@ -316,7 +316,7 @@ TILES = {"classic": "Classic 2×2", "spiral": "Spiral", "weave": "Weave", "brick
          "fishnet": "Fishnet", "grid": "Grid", "mixed": "Mixed motifs"}
 
 
-@effect(id="dither.tile_pattern", label="Tile Pattern", category="Retro pixels", stage="dither",
+@effect(id="dither.tile_pattern", label="Tile Pattern", category="Pattern", stage="dither",
         order=6, summary="Small motifs fill each tone", time_budget_s=0.5)
 class TilePattern:
     """Tones are drawn with small repeating motifs (spirals, weave, bricks …)."""
@@ -343,7 +343,7 @@ class TilePattern:
 
 
 # -- Pattern -------------------------------------------------------------------------
-@effect(id="dither.pattern", label="Pattern", category="Retro pixels", stage="dither",
+@effect(id="dither.pattern", label="Pattern", category="Pattern", stage="dither",
         order=7, more=True, summary="Graphic patterns: checkers, grid, hatching, dots",
         time_budget_s=0.6, scale_tolerance=0.1)
 class PatternDither:

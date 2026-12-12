@@ -204,7 +204,7 @@ def test_preset_previews_fast():
     import time
 
     from engine.core.pipeline import Pipeline
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     scale = min(1.0, 1600 / max(img.shape[:2]))
     pipe = Pipeline().set_source(img)
     slow = {}

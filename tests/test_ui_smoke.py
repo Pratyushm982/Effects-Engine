@@ -226,46 +226,71 @@ def test_stack_model_layers(app):
     assert [n["id"] for n in m.layers()] == [b]
 
 
-def test_tabs_edit_one_stack(window):
-    sb = window.sidebar
-    assert [sb.tabs.tabText(i) for i in range(sb.tabs.count())] == ["Effects", "Source", "Stack",
-                                                                     "Presets"]
-    assert sb.effects_tab.panel is None                                    # original picture
-    sb.source_tab.panel.set_param("contrast", 0.25)
-    sb.effects_tab.select_method("dither.white_noise")
-    sb.effects_tab.panel.set_param("grain", 40)
-    sb.effects_tab.blend.mode.set_value("screen")
-    sb.effects_tab.blend.mode.changed.emit("screen")
-    nid = window.model.add_layer("tone.adjust")
-    assert sb.stack_tab.rows() == [n["id"] for n in window.model.layers()]
-    window.model.update_params(nid, invert=1.0)
-    window.model.set_enabled(nid, False)
+def test_layer_cards_edit_one_stack(window):
+    lp = window.layers_panel
+    assert lp.rows() == [] and not lp.empty.isHidden()                 # original picture
+    lp.source_card.set_open(True)
+    lp.source_card.panel.set_param("contrast", 0.25)
+    nid = window.add_effect("dither.white_noise")
+    card = lp.card(nid)
+    assert card.is_open() and card.panel is not None
+    card.panel.set_param("grain", 40)
+    card.blend.mode.set_value("screen")
+    card.blend.mode.changed.emit("screen")
+    assert "Screen" in card.summary.text()
+    nid2 = window.model.add_layer("tone.adjust")
+    assert lp.rows() == [n["id"] for n in window.model.layers()]
+    assert lp.card(nid).is_open() and lp.card(nid2).is_open()           # several open at once
+    window.model.update_params(nid2, invert=1.0)
+    window.model.set_enabled(nid2, False)
     s = window.model.settings
     assert [n["effect"] for n in s["stack"]] == ["tone.adjust", "dither.white_noise", "tone.adjust"]
     assert s["stack"][0]["params"]["contrast"] == 0.25 and s["stack"][0]["enabled"]
     assert s["stack"][1]["params"]["grain"] == 40 and s["stack"][1]["blend"] == "screen"
     assert s["stack"][2]["params"]["invert"] == 1.0 and not s["stack"][2]["enabled"]
+    lp.card(nid).set_open(False)
+    lp.rebuild()
+    assert not next(c for c in lp.cards if c.node_id == nid).is_open()   # kept closed
+
+def test_effect_picker_steps_within_the_family(window):
+    nid = window.add_effect("dither.floyd_steinberg")
+    card = window.layers_panel.card(nid)
+    fam = engine.get_effect("dither.floyd_steinberg").category
+    card.picker.step(1)
+    eff = window.model.active_effect()
+    assert eff != "dither.floyd_steinberg" and engine.get_effect(eff).category == fam
+    assert len(window.model.layers()) == 1                       # stepping swaps the effect
+    window.layers_panel.card(nid).select_method("dither.bayer")
+    assert window.model.node(nid)["effect"] == "dither.bayer"
 
 
-def test_method_picker_and_stack_menu(window):
-    tab = window.sidebar.effects_tab
-    tab.select_method("dither.floyd_steinberg")
-    assert window.model.active_effect() == "dither.floyd_steinberg"
-    tab.step(1)
-    assert window.model.active_effect() != "dither.floyd_steinberg"
-    assert len(window.model.layers()) == 1                       # stepping swaps the method
-    menu = window.sidebar.stack_tab.add_button.menu()
-    sections = [a.text() for a in menu.actions() if a.isSeparator() and a.text()]
-    assert sections[:3] == ["Grain", "Retro pixels", "Print & dots"]
-    next(a for a in menu.actions() if not a.isSeparator()).trigger()
-    assert len(window.model.layers()) == 2
+def test_add_effect_browser_lists_every_family(window):
+    dlg = window.show_add_effect(show=False)
+    want = list(dict.fromkeys(e["category"] for e in window.model.pickable()))
+    assert dlg.family_names == want
+    assert dlg.family_names[:3] == ["Error diffusion", "Noise & space-filling",
+                                    "Ordered & threshold"]
+    assert len(dlg.visible_ids()) == len([e for e in window.model.pickable()
+                                          if e["category"] == "Error diffusion"])
+    dlg.search.setText("bayer")
+    assert "dither.bayer" in dlg.visible_ids()
+    dlg.choose("dither.bayer")
+    assert window.model.active_effect() == "dither.bayer"
+    dlg._stop = True
 
+
+def test_drag_reorder_moves_the_layer(window):
+    a = window.add_effect("dither.bayer")
+    b = window.add_effect("tone.adjust")
+    window.layers_panel.list.lay.activate()
+    window.model.move_layer(b, 0)
+    assert window.layers_panel.rows() == [b, a]
 
 def test_open_preview_and_error(window, small_image, tmp_path):
     assert window.open_image(small_image)
     assert window.wait_for_preview(60) and window.preview is not None
     assert window.preview.shape == (96, 128, 3)
-    assert "128" in window.bottom_bar.file_label.text()
+    assert "128" in window.top_bar.file_label.text()
     bad = tmp_path / "broken.png"
     bad.write_bytes(b"not an image")
     assert not window.open_image(bad)
@@ -291,10 +316,10 @@ def test_preview_is_capped_and_scaled(window):
 
 
 def test_slider_drag_never_blocks_ui_thread(window):
-    window.open_image(ROOT / "assets" / "test.jpg")
+    window.open_image(ROOT / "tests" / "data" / "sample.jpg")
     window.wait_for_preview(120)
-    window.sidebar.effects_tab.select_method("dither.floyd_steinberg")
-    panel = window.sidebar.effects_tab.panel
+    nid = window.add_effect("dither.floyd_steinberg")
+    panel = window.layers_panel.card(nid).panel
     slowest = 0.0
     for i in range(40):  # a fast drag: many edits while renders run in the worker
         t = time.perf_counter()
@@ -311,8 +336,8 @@ def test_slider_drag_never_blocks_ui_thread(window):
 
 def test_export_matches_engine_render(window, small_image, tmp_path):
     window.open_image(small_image)
-    window.sidebar.effects_tab.select_method("dither.bayer")
-    window.sidebar.effects_tab.panel.set_param("color_mode", "color")
+    nid = window.add_effect("dither.bayer")
+    window.layers_panel.card(nid).panel.set_param("color_mode", "color")
     out = tmp_path / "export.png"
     assert window.export(out, "png", wait=True)
     assert window.last_export == str(out)
@@ -336,8 +361,8 @@ def test_canvas_zoom(window, small_image):
 
 def test_smoke_test_in_process(app, tmp_path):
     out = tmp_path / "smoke.png"
-    assert smoke_test(str(ROOT / "assets" / "test.jpg"), out) == 0
-    assert engine.load_image(out).shape[:2] == (2245, 1587)
+    assert smoke_test(str(ROOT / "tests" / "data" / "sample.jpg"), out) == 0
+    assert engine.load_image(out).shape[:2] == (1442, 1920)
 
 
 # -- Phase 6: compare, inspector, undo, stack files, full screen, palette tools ----
@@ -345,7 +370,7 @@ def test_compare_modes_and_hold_backslash(window, small_image):
     from PySide6.QtCore import QEvent as E
     from PySide6.QtGui import QKeyEvent
     window.open_image(small_image)
-    window.sidebar.effects_tab.select_method("dither.floyd_steinberg")
+    window.add_effect("dither.floyd_steinberg")
     assert window.wait_for_preview(60)
     c, tb = window.canvas, window.toolbar
     assert c.compare == "off" and not c.showing_original()
@@ -390,13 +415,13 @@ def test_pixel_inspector(window, small_image):
 def test_undo_redo_actions(window):
     m = window.model
     assert not window.undo_action.isEnabled()
-    window.sidebar.effects_tab.select_method("dither.bayer")
+    window.add_effect("dither.bayer")
     assert window.undo_action.isEnabled()
     window.undo_action.trigger()
     assert m.layers() == [] and window.redo_action.isEnabled()
     window.redo_action.trigger()
     assert m.active_effect() == "dither.bayer"
-    assert window.sidebar.effects_tab.panel is not None
+    assert window.layers_panel.card().panel is not None
 
 
 def test_stack_file_round_trip_renders_identically(window, small_image, tmp_path):
@@ -419,30 +444,28 @@ def test_stack_file_round_trip_renders_identically(window, small_image, tmp_path
 
 
 def test_full_screen_preview(window, small_image):
-    assert window.sidebar.isVisible()
+    lp = window.layers_panel
+    assert lp.isVisible()
     window.toggle_full_screen()
-    assert window.sidebar.isVisible()                      # no picture: nothing to show
+    assert lp.isVisible()                                  # no picture: nothing to show
     window.open_image(small_image)
     window.toggle_full_screen()
-    assert window.is_full_screen_preview() and not window.sidebar.isVisible()
-    assert not window.bottom_bar.isVisible() and window.leave_full_screen_action.isEnabled()
+    assert window.is_full_screen_preview() and not lp.isVisible()
+    assert not window.top_bar.isVisible() and window.leave_full_screen_action.isEnabled()
     window.leave_full_screen_action.trigger()
-    assert not window.is_full_screen_preview() and window.sidebar.isVisible()
+    assert not window.is_full_screen_preview() and lp.isVisible()
 
-
-def test_stack_tab_source_row(window):
-    sb = window.sidebar
-    assert "untouched" in sb.stack_tab.source_row.text()
-    sb.source_tab.panel.set_param("contrast", 0.2)
-    assert "1 changed" in sb.stack_tab.source_row.text()
-    sb.stack_tab.source_row.click()
-    assert sb.tabs.currentWidget() is sb.source_tab
-
+def test_source_card_counts_changes(window):
+    card = window.layers_panel.source_card
+    assert "untouched" in card.text()
+    card.set_open(True)
+    card.panel.set_param("contrast", 0.2)
+    assert "1 changed" in window.layers_panel.source_card.text()
 
 def test_image_colors_preview_and_pinning(window, small_image):
     window.open_image(small_image)
-    tab = window.sidebar.effects_tab
-    tab.select_method("dither.floyd_steinberg")
+    nid = window.add_effect("dither.floyd_steinberg")
+    tab = window.layers_panel.card(nid)
     tab.panel.set_param("color_mode", "color")
     tab.panel.set_param("source", "image")
     tab.panel.set_param("count", 5)
@@ -466,18 +489,14 @@ def test_image_colors_preview_and_pinning(window, small_image):
     assert tab.color_preview.isHidden()
 
 
-def test_palette_from_another_image(app, tmp_path):
-    img = np.zeros((40, 40, 3), np.uint8)
-    img[:20] = (255, 0, 0)
-    img[20:] = (0, 0, 255)
-    p = tmp_path / "two.png"
-    engine.save_image(img, p)
+def test_palette_has_no_separate_from_image_button(app):
+    # colors from a picture come from Source: Image (no duplicate button on the palette)
+    from PySide6.QtWidgets import QToolButton
     spec = engine.get_effect("dither.floyd_steinberg")
     panel = ParamPanel(spec.schema(), dict(spec.defaults(), color_mode="color",
                                            palette="custom", colors=["#000000", "#ffffff"]))
-    panel.widgets["colors"]._from_image(str(p))
-    assert sorted(panel.values()["colors"]) == ["#0000ff", "#ff0000"]
-    assert panel.values()["palette"] == "custom"
+    texts = {b.text() for b in panel.widgets["colors"].findChildren(QToolButton)}
+    assert "From image…" not in texts and {"File", "Save to library…"} <= texts
 
 
 def test_shape_dither_band_range_bar_follows_band_count_and_drags(app):
@@ -498,10 +517,10 @@ def test_shape_dither_band_range_bar_follows_band_count_and_drags(app):
     panel.set_param("bands", 6)
     assert not panel.sections["Band 6"].isHidden()
     assert bar.value() == engine.split_cuts([], 6) and len(bar.bar.cuts) == 5
-    # mix share only shows once a mix shape is picked
-    assert not vis("band_2_mix_share")
-    panel.set_param("band_2_mix", "star")
-    assert vis("band_2_mix_share")
+    # one Mix in for the layer; its share only shows once a mix shape is picked
+    assert vis("mix") and not vis("mix_share")
+    panel.set_param("mix", "star")
+    assert vis("mix_share")
 
     got = []
     panel.edited.connect(got.append)
@@ -529,3 +548,110 @@ def test_shape_dither_band_range_bar_follows_band_count_and_drags(app):
     engine.render(sample_image(48, 64), {"stack": [{"effect": "dither.shapes",
                                                     "params": panel.values()}]})
     panel.close()
+
+
+def test_bundled_design_fonts_are_used(app):
+    """The Figma fonts ship in ui/resources/fonts and the UI really uses them."""
+    from PySide6.QtGui import QFontDatabase, QFontInfo
+    from ui import theme
+    theme.load_fonts()
+    families = set(QFontDatabase.families())
+    assert {"Inter", "Space Grotesk", "JetBrains Mono"} <= families
+    assert QFontInfo(theme.ui_font()).family() == "Inter"
+    assert QFontInfo(theme.title_font()).family() == "Space Grotesk"
+    assert QFontInfo(theme.mono_font()).family() == "JetBrains Mono"
+    assert QFontInfo(app.font()).family() == "Inter"
+
+
+def test_mouse_wheel_never_changes_a_closed_dropdown(app):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtWidgets import QComboBox, QVBoxLayout, QWidget
+    host = QWidget()
+    combo = QComboBox(host)
+    combo.addItems(["a", "b", "c"])
+    QVBoxLayout(host).addWidget(combo)
+    host.show()
+    combo.setFocus()
+    ev = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(0, 0), QPoint(0, -120),
+                     Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False)
+    QApplication.sendEvent(combo, ev)
+    assert combo.currentIndex() == 0
+    host.close()
+
+
+def test_preview_keeps_updating_during_a_drag(app):
+    """Throttle, not debounce: a stream of changes faster than the interval
+    still fires renders while it lasts (the preview used to wait for the drag
+    to stop)."""
+    from ui.render_worker import DEBOUNCE_MS, PreviewRenderer
+    r = PreviewRenderer()
+    fired = []
+    r._fire = lambda: fired.append(time.perf_counter())   # noqa: E731
+    img = np.zeros((8, 8, 3), np.uint8)
+    t0 = time.perf_counter()
+    while time.perf_counter() - t0 < DEBOUNCE_MS * 6 / 1000:
+        r.request(img, {}, 1.0)
+        app.processEvents()
+        time.sleep(0.005)
+    assert len(fired) >= 3
+    r.shutdown()
+
+
+def test_add_effect_previews_dithers_in_black_and_white():
+    from ui.add_effect import preview_settings
+    spec = engine.get_effect("dither.floyd_steinberg")
+    p = preview_settings({"id": spec.id, "stage": "dither"}, 3)["stack"][0]["params"]
+    assert p == {"color_mode": "grayscale"}
+    assert preview_settings({"id": "light.glow", "stage": "post"}, 0)["stack"][0]["params"] == {}
+
+
+def test_presets_window_has_done_and_closes(window):
+    pw = window.show_presets(show=False)
+    pw.show()
+    assert pw.done_button.text() == "Done"
+    pw.done_button.click()
+    assert not pw.isVisible()
+
+
+def test_colour_preview_never_shows_as_its_own_window(window, small_image):
+    from PySide6.QtWidgets import QApplication as QA
+    window.open_image(small_image)
+    nid = window.add_effect("dither.bayer")
+    window.model.update_params(nid, color_mode="color", color_limit="palette", source="image")
+    before = {id(w) for w in QA.topLevelWidgets() if w.isVisible()}
+    window.layers_panel.card(nid).select_method("dither.floyd_steinberg")
+    for _ in range(5):
+        QA.processEvents()
+    popped = [w for w in QA.topLevelWidgets() if w.isVisible() and id(w) not in before]
+    assert not popped, [type(w).__name__ for w in popped]
+
+
+def test_theme_editor_fits_the_screen_and_resizes(app):
+    from ui import theme
+    from ui.appearance import ThemeEditor
+    ed = ThemeEditor(theme.current())
+    ed.show()
+    app.processEvents()
+    avail = ed.screen().availableGeometry()
+    assert avail.contains(ed.frameGeometry())
+    assert ed.isSizeGripEnabled() and ed.body_scroll.widget() is not None
+    ed.close()
+
+
+def test_dialogs_taller_than_the_screen_are_shrunk_onto_it(app):
+    from PySide6.QtWidgets import QDialog
+    d = QDialog()
+    d.resize(600, 5000)
+    d.move(-300, 2000)
+    d.show()
+    app.processEvents()
+    assert d.screen().availableGeometry().contains(d.frameGeometry())
+    d.close()
+
+
+def test_drag_shows_no_picture_under_the_mouse(app):
+    from ui.layers_panel import blank_drag_pixmap
+    img = blank_drag_pixmap().toImage()
+    assert (img.width(), img.height()) == (1, 1)
+    assert img.pixelColor(0, 0).alpha() == 0

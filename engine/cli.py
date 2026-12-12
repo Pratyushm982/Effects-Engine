@@ -316,7 +316,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--effect", action="append", default=[])
     p.add_argument("--family", default=None)
     p.add_argument("--all", action="store_true")
-    p.add_argument("--image", default="assets/test.jpg")
+    p.add_argument("--image", default="tests/data/sample.jpg")
     p.add_argument("--scale", type=float, default=1.0, help="shrink the image first")
     p.add_argument("--res", choices=["both", "preview", "full"], default="both")
     p.add_argument("--repeat", type=int, default=1)

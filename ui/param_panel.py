@@ -11,12 +11,20 @@ swatches) switches that choice to "custom". Both arrive in one `edited` dict.
 """
 from __future__ import annotations
 
+import re
+
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget)
 
 import engine
 
 from .widgets import create
+
+
+def _lightness(c: str) -> float:
+    from PySide6.QtGui import QColor
+    return QColor(c).lightnessF()
 
 
 class CollapsibleSection(QFrame):
@@ -33,7 +41,12 @@ class CollapsibleSection(QFrame):
         head.setSpacing(6)
         self.toggle = QToolButton()
         self.toggle.setObjectName("sectionToggle")
-        self.toggle.setText(title)
+        self.title = title
+        self.toggle.setText(title.upper() if not sub else title)
+        f = self.toggle.font()
+        f.setLetterSpacing(QFont.AbsoluteSpacing, 0.8)
+        self.toggle.setFont(f)
+        self.toggle.setCursor(Qt.PointingHandCursor)
         self.toggle.setCheckable(True)
         self.toggle.setChecked(expanded)
         self.toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -46,9 +59,10 @@ class CollapsibleSection(QFrame):
         head.addWidget(self.counter)
         self.reset = None
         if with_reset:
+            from . import icons
             self.reset = QToolButton()
             self.reset.setObjectName("resetButton")
-            self.reset.setText("↺")
+            self.reset.setIcon(icons.icon("reset", "#9a9aa4", 14))
             self.reset.setToolTip("Reset this section")
             self.reset.clicked.connect(self.reset_clicked)
             head.addWidget(self.reset)
@@ -63,6 +77,9 @@ class CollapsibleSection(QFrame):
 
     def add(self, widget: QWidget) -> None:
         self.body_layout.addWidget(widget)
+
+    def set_title(self, title: str) -> None:
+        self.toggle.setText(title.upper() if self.objectName() == "section" else title)
 
     def set_expanded(self, on: bool) -> None:
         self.body.setVisible(on)
@@ -214,16 +231,55 @@ class ParamPanel(QWidget):
                 return False
         return True
 
+    def _part_count(self, count_param):
+        """(number of parts, a color per part or None) for a `splits` param. The
+        count param may depend on another param ({"by": name, value: param})
+        and may be a list (its length counts; a list of colors also paints)."""
+        if isinstance(count_param, dict):
+            count_param = count_param.get(str(self._values.get(count_param.get("by"))))
+        v = self._values.get(count_param) if count_param else None
+        if isinstance(v, list):
+            uniq = list(dict.fromkeys(v))
+            return len(uniq), sorted(uniq, key=lambda c: _lightness(c))
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return int(v), None
+        return 0, None
+
+    def _part_labels(self, name: str, count: int):
+        """Text for each part of a band bar: the shape each band draws, when the
+        effect has "band_N" shape choices (Shape Dither); else None."""
+        labels = []
+        for i in range(1, max(0, count) + 1):
+            key = next((k for k in (f"band_{i}", f"band{i}_shape") if k in self._values
+                        and self.specs[k]["type"] == "choice"), None)
+            if key is None:
+                return None
+            spec = self.specs[key]
+            opts = {o["value"]: o["label"] for o in spec.get("options", [])}
+            labels.append(opts.get(self._values[key], str(self._values[key])))
+        return labels or None
+
     def _refresh(self):
         for n, w in self.widgets.items():
             w.setVisible(self._visible(self.specs[n]))
             if hasattr(w, "set_sample_count") and "count" in self._values:
                 w.set_sample_count(self._values["count"])
             count_param = self.specs[n].get("count_param")
-            if hasattr(w, "set_part_count") and count_param in self._values:
-                w.set_part_count(self._values[count_param])
+            if hasattr(w, "set_part_count") and count_param:
+                count, colors = self._part_count(count_param)
+                if count:
+                    w.set_part_count(count)
+                if hasattr(w, "set_colors"):
+                    w.set_colors(colors)
+                if hasattr(w, "set_labels"):
+                    w.set_labels(self._part_labels(n, count))
         for g, sec in self.sections.items():
             sec.set_count(self.changed_count(g))
+            m = re.fullmatch(r"Band (\d+)", g)
+            key = f"band_{m.group(1)}" if m else None
+            if key in self.specs and self.specs[key]["type"] == "choice":
+                opts = {o["value"]: o["label"] for o in self.specs[key].get("options", [])}
+                sec.set_title(f"{g} · {opts.get(self._values[key], self._values[key])}")
             if g:  # a section whose every control is hidden is hidden too
                 sec.setVisible(any(self._visible(p) for p in self.specs.values()
                                    if p.get("group", "") == g))

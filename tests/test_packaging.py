@@ -96,3 +96,18 @@ def test_about_dialog_lists_licences(qapp):
     assert "LGPL-3.0" in text
     assert not qapp.windowIcon().isNull()
     dlg.close()
+
+
+def test_installer_script():
+    """The Inno Setup script installs the built folder, asks for-me / for-everyone,
+    keeps a fixed AppId and is called by the build script with the version."""
+    iss = (ROOT / "packaging" / "installer.iss").read_text(encoding="utf-8")
+    assert 'Source: "dist\\EffectsEngine\\*"' in iss
+    assert "PrivilegesRequired=lowest" in iss and "PrivilegesRequiredOverridesAllowed=dialog" in iss
+    assert re.search(r"AppId=\{\{[0-9A-F-]{36}\}", iss)
+    assert "OutputBaseFilename=EffectsEngine-{#AppVersion}-win64-setup" in iss
+    for line in re.findall(r"^(?:SetupIconFile)=(.+)$", iss, re.M):
+        assert (ROOT / line.strip()).is_file()
+    assert "%APPDATA%\\EffectsEngine are kept" in iss       # uninstall keeps the user's presets
+    ps = (ROOT / "tools" / "build_windows.ps1").read_text(encoding="utf-8")
+    assert "/DAppVersion=$version" in ps and "packaging\\installer.iss" in ps

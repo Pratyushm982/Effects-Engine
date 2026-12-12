@@ -148,7 +148,7 @@ def test_still_animation_loops_seamlessly(tmp_path):
     the frames in between really move."""
     s = json.loads((DATA / "p17_animate_wave.json").read_text())
     s = engine.validate_settings(s)
-    img = engine.core.image.resize(engine.load_image(Path("assets/test.jpg")), 0.12)
+    img = engine.core.image.resize(engine.load_image(Path("tests/data/sample.jpg")), 0.12)
     src = StillFrames(img, s["animate"]["frames"], s["animate"]["fps"])
     f0, f24 = render_frame(src, s, 0), render_frame(src, s, 24)
     assert np.array_equal(f0, f24)
@@ -254,7 +254,7 @@ def test_100_frame_480p_gif_with_fs_under_60s(tmp_path, record_property):
     """Acceptance: a 100-frame 640x480 GIF through Floyd-Steinberg (palette)
     exports in under 60 s."""
     import cv2
-    base = cv2.resize(engine.load_image(Path("assets/test.jpg")), (640, 480),
+    base = cv2.resize(engine.load_image(Path("tests/data/sample.jpg")), (640, 480),
                       interpolation=cv2.INTER_AREA)
     gif_frames = [np.roll(base, i * 3, axis=1) for i in range(100)]     # a slow pan
     write_gif(gif_frames, tmp_path / "in.gif", 40, palette="per_frame")
@@ -284,10 +284,10 @@ def test_cli_gif_sequence_and_frame(tmp_path, capsys):
     assert cli(["render", str(ANIM), "--settings", s, "--out", str(tmp_path / "z.png")]) == 0
     assert "frame 0 only" in capsys.readouterr().err
     # a still with an animate block -> a moving GIF; --scale renders smaller
-    assert cli(["render", "assets/test.jpg", "--settings", str(DATA / "p17_animate_wave.json"),
+    assert cli(["render", "tests/data/sample.jpg", "--settings", str(DATA / "p17_animate_wave.json"),
                 "--out", str(tmp_path / "w.gif"), "--scale", "0.1"]) == 0
     frames, _d, _l = read_gif(tmp_path / "w.gif")
-    assert len(frames) == 24 and frames[0].shape[0] == round(2245 * 0.1)
+    assert len(frames) == 24 and frames[0].shape[0] == round(1442 * 0.1)
 
 
 # -- UI ---------------------------------------------------------------------------------
@@ -307,8 +307,8 @@ def test_ui_gif_plays_and_exports(win, tmp_path):
     assert win.open_image(ANIM)
     pb = win.playback
     assert pb.bar.isVisibleTo(win) and pb.count == 8
-    assert win.bottom_bar.animate_button.isChecked()
-    assert not win.bottom_bar.animate_button.isEnabled()      # a GIF always animates
+    assert win.top_bar.animate_button.isChecked()
+    assert not win.top_bar.animate_button.isEnabled()      # a GIF always animates
     assert win.wait_for_preview(60)
     pb.bar.slider.setValue(5)                                 # scrub
     assert pb.index == 5 and win.wait_for_preview(60)
@@ -332,7 +332,7 @@ def test_ui_animate_a_still(win, tmp_path):
     win.set_source(img, "still")
     pb = win.playback
     assert not pb.bar.isVisibleTo(win)
-    win.bottom_bar.animate_button.setChecked(True)
+    win.top_bar.animate_button.setChecked(True)
     assert pb.active and pb.bar.isVisibleTo(win) and pb.count == 24
     win.model.set_settings(_settings(("tone.adjust", {})))
     dlg = pb.edit_motion(show=False)
@@ -352,7 +352,7 @@ def test_ui_animate_a_still(win, tmp_path):
     win.save_stack(tmp_path / "s.json")
     saved = json.loads((tmp_path / "s.json").read_text())
     assert saved["animate"]["frames"] == 6 and saved["animate"]["tracks"][0]["param"] == "hue"
-    win.bottom_bar.animate_button.setChecked(False)
+    win.top_bar.animate_button.setChecked(False)
     assert not pb.active and "time" not in win.render_settings()
     win.open_stack(tmp_path / "s.json")                        # brings Animate back
     assert pb.active and pb.count == 6

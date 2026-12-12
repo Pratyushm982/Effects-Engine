@@ -1,15 +1,14 @@
-"""The one settings stack that the sidebar tabs edit.
+"""The one settings stack that the effect layer cards edit.
 
 Layout of the stack:
 
     [Source node "source"]  ->  layer 1  ->  layer 2  ->  ...
 
-- Source tab: the Adjust node with id "source". It is enabled only while one of
-  its params differs from the default, so an untouched Adjust costs nothing.
-- Effects tab: edits the *active* layer. Any dither or effect can be a layer.
-  Picking "None" there removes the active layer.
-- Stack tab: every layer in order (add, remove, duplicate, reorder, enable,
-  pick which one the Effects tab edits).
+- Source card: the Adjust node with id "source". It is enabled only while one
+  of its params differs from the default, so an untouched Adjust costs nothing.
+- Layer cards: one per layer (add, remove, duplicate, reorder, enable, change
+  its effect, edit its settings). The *active* layer is the one last touched:
+  randomize and variations act on it.
 
 A new image starts with no layers, so it is shown as it is until an effect is
 picked.
@@ -39,6 +38,7 @@ class StackModel(QObject):
     or the active layer changed."""
 
     changed = Signal(bool)
+    active_changed = Signal(object)   # the layer that randomize / variations act on
 
     def __init__(self, seed: int = 1, parent=None):
         super().__init__(parent)
@@ -180,9 +180,11 @@ class StackModel(QObject):
         return self.set_layer_effect(engine.random_method(seed, exclude=self.active_effect()))
 
     def set_active(self, node_id: str | None) -> None:
+        """Pick the layer that randomize and variations act on (not an edit:
+        no undo step, no re-render)."""
         if node_id != self.active and (node_id is None or self.node(node_id)):
             self.active = node_id
-            self.changed.emit(True)
+            self.active_changed.emit(node_id)
 
     def add_layer(self, effect_id: str, params: dict | None = None) -> str:
         s, nid = st.add_node(self._settings, effect_id, params=params)

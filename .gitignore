@@ -23,3 +23,6 @@ packaging/version_info.txt
 /docs/PLAN.md
 /docs/PROGRESS.md
 /docs/RELEASE.md
+
+# Local test pictures (the poster is the owner's own design; tests use tests/data/sample.jpg)
+/assets/

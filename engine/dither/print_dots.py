@@ -1,4 +1,4 @@
-"""Print & dots family: Halftone, Riso Overprint, Pop Art, Photocopy, Clustered
+"""Halftone family (and Turing Pattern, in Pattern): Halftone, Riso Overprint, Pop Art, Photocopy, Clustered
 Dot, Coarse Dots, Turing Pattern, Dot Grid and Square Halftone."""
 from __future__ import annotations
 
@@ -39,12 +39,27 @@ def _spot(shape: str, fu, fv):
     raise KeyError(shape)
 
 
-@lru_cache(maxsize=16)
-def _cdf(shape: str):
+# Shapes drawn upright in the picture, whatever the screen angle: without this
+# a diamond on the usual 45° screen came out as a square (and a square as a
+# diamond). Round and interlocking dots are the same at any angle.
+UPRIGHT = {"square", "ellipse", "diamond"}
+
+
+def _upright(shape: str, fu, fv, angle_deg: float):
+    """Cell offsets (along the rotated screen) turned back to picture axes."""
+    if shape not in UPRIGHT or angle_deg % 360 == 0:
+        return fu, fv
+    a = np.deg2rad(angle_deg)
+    c, s = np.float32(np.cos(a)), np.float32(np.sin(a))
+    return fu * c - fv * s, fu * s + fv * c
+
+
+@lru_cache(maxsize=64)
+def _cdf(shape: str, angle_deg: float = 0.0):
     """(spot values, area) table: the share of a cell whose spot value is below."""
     g = (np.arange(256) + 0.5) / 256 - 0.5
     fu, fv = np.meshgrid(g, g)
-    vals = np.sort(_spot(shape, fu, fv).ravel())
+    vals = np.sort(_spot(shape, *_upright(shape, fu, fv, angle_deg)).ravel())
     q = np.linspace(0.0, 1.0, 513)
     return vals[np.minimum(len(vals) - 1, (q * len(vals)).astype(int))], q
 
@@ -63,8 +78,9 @@ def screen(h, w, cell, angle_deg, shape, offset=(0.0, 0.0), sub=(0.0, 0.0)):
     u = xx * ca + yy * sa + np.float32(offset[0])
     v = yy * ca - xx * sa + np.float32(offset[1])
     fu, fv = u - np.floor(u) - 0.5, v - np.floor(v) - 0.5
-    s = _spot(shape, fu, fv)
-    vals, q = _cdf(shape)
+    akey = round(float(angle_deg), 1)
+    s = _spot(shape, *_upright(shape, fu, fv, akey))
+    vals, q = _cdf(shape, akey)
     return np.interp(s, vals, q).astype(np.float32), u, v
 
 
@@ -72,11 +88,11 @@ SHAPE_IDS = {"round": 0, "square": 1, "ellipse": 2, "diamond": 3, "interlock": 4
 LUT_SIZE = 4096
 
 
-@lru_cache(maxsize=16)
-def _rank_lut(shape: str):
+@lru_cache(maxsize=64)
+def _rank_lut(shape: str, angle_deg: float = 0.0):
     """The spot -> area-rank table of `_cdf` resampled on a uniform grid, so a
     kernel can look it up instead of searching (np.interp)."""
-    vals, q = _cdf(shape)
+    vals, q = _cdf(shape, angle_deg)
     lo, hi = float(vals[0]), float(vals[-1])
     grid = np.linspace(lo, hi, LUT_SIZE)
     return np.interp(grid, vals, q).astype(np.float32), lo, (LUT_SIZE - 1) / max(hi - lo, 1e-12)
@@ -100,7 +116,8 @@ def _spot1(shape, fu, fv):
 
 
 @nb.njit(cache=True, nogil=True, parallel=True)
-def _layer_kernel(cov, cell, ca, sa, off_u, off_v, subs, lut, lo, k, shape, jamt, seed, soft):
+def _layer_kernel(cov, cell, ca, sa, off_u, off_v, subs, lut, lo, k, shape, jamt, seed, soft,
+                  rc, rs):
     """One ink layer of a rotated dot screen, all in one pass: for every pixel
     (and edge sub-sample) the cell position, spot value, area rank (table
     lookup), per-cell jitter and ink coverage. Same math as `screen` + `_ink`
@@ -119,7 +136,11 @@ def _layer_kernel(cov, cell, ca, sa, off_u, off_v, subs, lut, lo, k, shape, jamt
                 v = yy * ca - xx * sa + off_v
                 fu_ = np.floor(u)
                 fv_ = np.floor(v)
-                s = _spot1(shape, u - fu_ - np.float32(0.5), v - fv_ - np.float32(0.5))
+                du = u - fu_ - np.float32(0.5)
+                dv = v - fv_ - np.float32(0.5)
+                if shape == 1 or shape == 2 or shape == 3:   # upright in the picture
+                    du, dv = du * rc - dv * rs, du * rs + dv * rc
+                s = _spot1(shape, du, dv)
                 t = (s - lo) * k
                 if t <= 0.0:
                     rank = lut[0]
@@ -149,13 +170,16 @@ def screen_layer(cov, cell, angle_deg, shape, offset=(0.0, 0.0), subs=((0.0, 0.0
                  jitter=0.0, seed=0, soft=0.0) -> np.ndarray:
     """Ink coverage (h, w) of one rotated dot screen for per-pixel coverage `cov`."""
     a = np.deg2rad(angle_deg)
-    lut, lo, k = _rank_lut(shape)
+    akey = round(float(angle_deg), 1)
+    lut, lo, k = _rank_lut(shape, akey if shape in UPRIGHT else 0.0)
+    ra = np.deg2rad(akey)
     return _layer_kernel(np.ascontiguousarray(cov, dtype=np.float32),
                          np.float32(cell), np.float32(np.cos(a) / cell),
                          np.float32(np.sin(a) / cell), np.float32(offset[0]),
                          np.float32(offset[1]), np.asarray(subs, np.float32), lut,
                          np.float32(lo), np.float32(k), SHAPE_IDS[shape], np.float32(jitter),
-                         int(seed), np.float32(soft))
+                         int(seed), np.float32(soft), np.float32(np.cos(ra)),
+                         np.float32(np.sin(ra)))
 
 
 def _ink(rank, coverage, soft):
@@ -206,7 +230,7 @@ _AM_COLOR = {"mode": ["am", "interlocking"], "color_mode": ["color"]}
 _CMYK = {"channels": ["cmyk"]}
 
 
-@effect(id="dither.halftone", label="Halftone", category="Print & dots", stage="dither", order=1,
+@effect(id="dither.halftone", label="Halftone", category="Halftone", stage="dither", order=1,
         summary="Ink dots like a newspaper or CMYK print", time_budget_s=3.0)
 class Halftone:
     """Printed dot screens. AM screening: one rotated screen per ink. In Color
@@ -234,8 +258,9 @@ class Halftone:
                     "which average back to the original colors."),
         Choice("background", ["light", "dark"], "light", label="Background",
                labels={"light": "Light", "dark": "Dark"}, show_if={"mode": ["color_dots"]}),
-        Int("frequency", 40, 1000, 250, label="Dot frequency",
-            help="Dots across the long side of the picture."),
+        Int("frequency", 20, 600, 90, label="Dot frequency",
+            help="Dots across the long side of the picture. Fewer dots = bigger dots whose "
+                 "shape you can see; many dots = a fine print look."),
         Int("density", 1, 4, 1, unit="×", label="Density"),
         Int("dot_scale", 0, 200, 100, unit="%", label="Color dot scale", show_if=_AM,
             help="Dot gain: grows or shrinks every dot."),
@@ -319,7 +344,7 @@ class Halftone:
 
 
 # -- Riso Overprint ---------------------------------------------------------------------
-@effect(id="dither.riso", label="Riso Overprint", category="Print & dots", stage="dither",
+@effect(id="dither.riso", label="Riso Overprint", category="Halftone", stage="dither",
         order=2, summary="Spot inks that overprint, slightly off register", time_budget_s=2.0)
 class Riso:
     """Stencil-printer look: the picture is split into a few spot inks (the
@@ -420,7 +445,7 @@ def _overprint(out, m, ink):
 
 
 # -- Pop Art ----------------------------------------------------------------------------
-@effect(id="dither.pop_art", label="Pop Art", category="Print & dots", stage="dither", order=3,
+@effect(id="dither.pop_art", label="Pop Art", category="Halftone", stage="dither", order=3,
         summary="Comic dots, flat inks and bold outlines", time_budget_s=1.5)
 class PopArt:
     """Comic-book printing: flat color areas, Ben-Day dots in the midtones,
@@ -477,7 +502,7 @@ class PopArt:
 
 
 # -- Photocopy ---------------------------------------------------------------------------
-@effect(id="dither.photocopy", label="Photocopy", category="Print & dots", stage="dither",
+@effect(id="dither.photocopy", label="Photocopy", category="Halftone", stage="dither",
         order=4, summary="Zine copy: harsh toner, specks and streaks", time_budget_s=1.5)
 class Photocopy:
     """A copy of a copy: contrast blows out, edges darken, toner specks, dirt
@@ -544,7 +569,7 @@ def straight_cluster(n: int) -> np.ndarray:
     return rank_normalize(np.hypot(yy - n / 2, xx - n / 2) + 1e-3 * (yy * n + xx))
 
 
-@effect(id="dither.clustered_dot", label="Clustered Dot", category="Print & dots",
+@effect(id="dither.clustered_dot", label="Clustered Dot", category="Halftone",
         stage="dither", order=5, summary="Pixel dots that grow with darkness", time_budget_s=0.5)
 class ClusteredDot:
     params = [Choice("grid", ["straight", "diagonal"], "diagonal", label="Dot grid",
@@ -563,7 +588,7 @@ class ClusteredDot:
         return apply_map(work, color, tile(m, h, w), strength_map(work, p))
 
 
-@effect(id="dither.coarse_dots", label="Coarse Dots", category="Print & dots", stage="dither",
+@effect(id="dither.coarse_dots", label="Coarse Dots", category="Halftone", stage="dither",
         order=6, summary="Chunky dots in a few sizes", time_budget_s=0.5)
 class CoarseDots:
     params = [*details(), *COLOR_PARAMS]
@@ -580,7 +605,7 @@ class CoarseDots:
 
 
 # -- Turing Pattern ------------------------------------------------------------------------
-@effect(id="dither.turing", label="Turing Pattern", category="Print & dots", stage="dither",
+@effect(id="dither.turing", label="Turing Pattern", category="Pattern", stage="dither",
         order=7, summary="Organic spots and mazes, like coral", time_budget_s=1.5)
 class Turing:
     """Reaction-diffusion style pattern (activator-inhibitor blur loop) steered by
@@ -625,7 +650,7 @@ def _cell_means(work, cell):
 
 
 # -- Dot Grid -------------------------------------------------------------------------------
-@effect(id="dither.dot_grid", label="Dot Grid", category="Print & dots", stage="dither",
+@effect(id="dither.dot_grid", label="Dot Grid", category="Halftone", stage="dither",
         order=8, summary="Round dots on a fixed grid, like an LED screen", time_budget_s=0.8)
 class DotGrid:
     """One round dot per grid cell, never rotated. The dot's size, or its
@@ -636,7 +661,7 @@ class DotGrid:
                      labels={"size": "Size", "brightness": "Brightness"}),
               Choice("background", ["dark", "light"], "dark", label="Background",
                      labels={"dark": "Dark", "light": "Light"}),
-              Int("cell", 3, 64, 8, pixel_unit=True, label="Grid size",
+              Int("cell", 3, 64, 14, pixel_unit=True, label="Grid size",
                   help="Distance between dots in image pixels."),
               pct("dot_size", 80, "Dot size", lo=20, help="Largest dot, as a share of the cell."),
               pct("softness", 15, "Softness"),
@@ -684,7 +709,7 @@ class DotGrid:
 
 
 # -- Square Halftone ------------------------------------------------------------------------
-@effect(id="dither.square_halftone", label="Square Halftone", category="Print & dots",
+@effect(id="dither.square_halftone", label="Square Halftone", category="Halftone",
         stage="dither", order=9, summary="Crisp square dots on a pixel grid",
         time_budget_s=0.8)
 class SquareHalftone:

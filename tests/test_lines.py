@@ -30,9 +30,14 @@ def rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
+POSTER = ROOT / "assets" / "test.jpg"   # the owner's own picture, kept only on their PC
+
+
 def legacy_gray():
     """assets/test.jpg at 256 px, as the legacy baseline used it."""
-    img = cv2.imread(str(ROOT / "assets" / "test.jpg"))
+    if not POSTER.is_file():
+        pytest.skip("needs the original test poster (kept off GitHub)")
+    img = cv2.imread(str(POSTER))
     h, w = img.shape[:2]
     s = 256 / max(h, w)
     img = cv2.resize(img, (round(w * s), round(h * s)), interpolation=cv2.INTER_AREA)
@@ -93,7 +98,7 @@ def test_mix_style_draws_lines_in_the_shadows():
 def test_p7_wave_mono_settings_file():
     """images (2).jpg look: 1-bit output made of horizontal wavy lines."""
     s = json.loads((DATA / "p7_wave_mono.json").read_text())
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     out = engine.render(img, s)
     assert colors_of(out) == {(0, 0, 0), (255, 255, 255)}
     g = out[..., 0].astype(np.float32)

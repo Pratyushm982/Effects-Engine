@@ -1,4 +1,4 @@
-"""Every dither method outside the Grain family (Retro pixels, Print & dots,
+"""Every dither method outside error diffusion and noise (Ordered, Pattern, Halftone,
 Lines, Drawing, Text, Glitch dither) plus the threshold-map helpers they share."""
 import json
 import re
@@ -17,7 +17,8 @@ from engine.dither.patterns import PATTERNS, pattern_map
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = Path(__file__).parent / "data"
-SPECS = {s.id: s for s in all_effects() if s.stage == "dither" and s.category != "Grain"}
+SPECS = {s.id: s for s in all_effects() if s.stage == "dither" and s.category not in ("Error diffusion",
+                                                                        "Noise & space-filling")}
 OTHER = list(SPECS)
 # methods that by nature draw more than ink and paper (shades, glyph or shape edges,
 # fixed machine palettes or overprinted inks)
@@ -97,7 +98,8 @@ def test_method_catalog():
     for s in SPECS.values():
         cats.setdefault(s.category, []).append(s.id)
     assert {k: len(v) for k, v in cats.items()} == {
-        "Retro pixels": 7, "Print & dots": 10, "Lines": 9, "Drawing": 5, "Text": 1,
+        "Ordered & threshold": 5, "Pattern": 3, "Halftone": 9, "Lines & modulation": 9,
+        "Drawing": 5, "ASCII / text": 1,
         "Glitch dither": 5}
     assert len([s for s in all_effects() if s.stage == "dither"]) == 63
 
@@ -186,7 +188,7 @@ def test_p4_bayer_palette_settings_file():
 
 @pytest.mark.parametrize("effect", OTHER)
 def test_renders_test_jpg_within_budget(effect):
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     s = settings(effect)
     engine.render(sample_image(), s)  # JIT / table warm-up
     best = min(_timed(img, s) for _ in range(2))

@@ -100,7 +100,7 @@ def test_p8_cmyk_settings_file():
 def test_p8_square_duotone_settings_file():
     """images (5).jpg look: two colors, square dots on a straight grid."""
     s = json.loads((DATA / "p8_square_duotone.json").read_text())
-    img = engine.load_image(ROOT / "assets" / "test.jpg")
+    img = engine.load_image(ROOT / "tests" / "data" / "sample.jpg")
     out = engine.render(img, s)
     assert colors_of(out) == {(0x1e, 0x33, 0x11), (0xb8, 0xd6, 0x3a)}
     ink = out[..., 0] < 100
@@ -153,9 +153,10 @@ def _dots_in_row(out, cell):
 
 
 def test_dot_grid_cell_is_in_image_pixels():
-    full = engine.render(np.full((240, 240, 3), 255, np.uint8), settings("dither.dot_grid"))
-    half = engine.render(np.full((120, 120, 3), 255, np.uint8), settings("dither.dot_grid"),
-                         scale=0.5)
+    full = engine.render(np.full((240, 240, 3), 255, np.uint8), settings("dither.dot_grid",
+                                                                         cell=8))
+    half = engine.render(np.full((120, 120, 3), 255, np.uint8), settings("dither.dot_grid",
+                                                                         cell=8), scale=0.5)
     assert _dots_in_row(full, 8) == 30
     assert _dots_in_row(half, 4) == 30
 
@@ -166,3 +167,22 @@ def test_dot_grid_color_dots_use_the_palette():
                                                  source="palette", palette="custom",
                                                  colors=pal))
     assert colors_of(out) <= {tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in pal}
+
+
+@pytest.mark.parametrize("shape,corners_inked", [("square", True), ("diamond", False)])
+def test_dot_shapes_stay_upright_on_a_rotated_screen(shape, corners_inked):
+    """A diamond on the usual 45° screen is a diamond, not a square (and the
+    other way round): shapes are drawn upright in the picture."""
+    from engine.dither.print_dots import screen_layer
+    cell = 40.0
+    m = screen_layer(np.full((200, 200), 0.45, np.float32), cell, 45, shape)
+    # the dot nearest the middle, and its bounding box
+    _, labels, stats, cents = cv2.connectedComponentsWithStats((m > 0.5).astype(np.uint8))
+    k = int(np.argmin(((cents[1:] - [100, 100]) ** 2).sum(1))) + 1
+    x, y, w, h = stats[k, :4]
+    box = labels[y:y + h, x:x + w] == k
+    corner = box[0, 0] or box[0, -1] or box[-1, 0] or box[-1, -1]
+    # an upright square fills its bounding box's corners; a diamond doesn't
+    assert bool(corner) is corners_inked
+    assert abs(int(w) - int(h)) <= 2
+

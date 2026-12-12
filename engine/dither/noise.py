@@ -138,7 +138,7 @@ def curve_path(name: str, h: int, w: int):
     raise KeyError(name)
 
 
-@effect(id="dither.blue_noise", label="Blue Noise", category="Grain", stage="dither", order=3,
+@effect(id="dither.blue_noise", label="Blue Noise", category="Noise & space-filling", stage="dither", order=3,
         summary="Even grain with no visible pattern", time_budget_s=0.6)
 class BlueNoise:
     """Thresholds from a blue-noise texture: smooth, pattern-free grain."""
@@ -161,7 +161,7 @@ class BlueNoise:
         return apply_map(work, color, tile(tex, h, w, dy, dx))
 
 
-@effect(id="dither.white_noise", label="White Noise", category="Grain", stage="dither", order=4,
+@effect(id="dither.white_noise", label="White Noise", category="Noise & space-filling", stage="dither", order=4,
         summary="Rough, random grain like film or sand", time_budget_s=0.6)
 class WhiteNoise:
     """Random thresholds (seeded): rough, film-like grain."""
@@ -178,7 +178,7 @@ class WhiteNoise:
         return apply_map(work, color, m, p["grain"] / 100.0)
 
 
-@effect(id="dither.interleaved_gradient", label="Interleaved Gradient", category="Grain",
+@effect(id="dither.interleaved_gradient", label="Interleaved Gradient", category="Noise & space-filling",
         stage="dither", order=8, more=True,
         summary="Fine diagonal noise from a formula, very even", time_budget_s=0.6)
 class InterleavedGradient:
@@ -198,7 +198,7 @@ class InterleavedGradient:
         return apply_map(work, color, interleaved_gradient(h, w, ox, oy), p["grain"] / 100.0)
 
 
-@effect(id="dither.dot_diffusion", label="Dot Diffusion", category="Grain", stage="dither",
+@effect(id="dither.dot_diffusion", label="Dot Diffusion", category="Noise & space-filling", stage="dither",
         order=5, summary="Fine grain spread in class order", time_budget_s=1.0)
 class DotDiffusion:
     """Knuth's dot diffusion: pixels are processed by class inside each tile and
@@ -222,7 +222,7 @@ class DotDiffusion:
         return _finish(out, color)
 
 
-@effect(id="dither.riemersma", label="Riemersma", category="Grain", stage="dither", order=6,
+@effect(id="dither.riemersma", label="Riemersma", category="Noise & space-filling", stage="dither", order=6,
         summary="Grain that follows a winding curve", time_budget_s=1.5)
 class Riemersma:
     """Error diffusion along a space-filling curve: organic, worm-free texture."""

@@ -17,24 +17,50 @@ import engine
 
 from .registry import ParamWidget, register
 
-SEGMENTED_MAX = 3  # choices with this many options or fewer use segmented buttons
+SEGMENTED_MAX = 3  # choices with this many options or fewer use chips
+CHIP_CHARS = 24    # chips whose labels are longer than this in total wrap under the name
+LABEL_W = 108      # width of the name column in a settings row
+VALUE_W = 48       # width of the value column (sliders)
+
+
+def _name(spec: dict, fixed: bool = True) -> QLabel:
+    name = QLabel(spec.get("label", spec["name"]))
+    name.setObjectName("paramName")
+    if fixed:
+        name.setFixedWidth(LABEL_W)
+        name.setWordWrap(True)
+    if spec.get("help"):
+        name.setToolTip(spec["help"])
+    return name
 
 
 def _header(spec: dict, value_label: QLabel | None = None) -> QHBoxLayout:
-    """Name, info icon (tooltip = help) and value on one line."""
+    """Name and value on one line, for controls that sit under their name
+    (palette, gradient, band ranges). The name's tooltip is the help text."""
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(4)
-    name = QLabel(spec.get("label", spec["name"]))
-    name.setObjectName("paramName")
-    row.addWidget(name)
-    if spec.get("help"):
-        info = QLabel("ⓘ")
-        info.setObjectName("paramInfo")
-        info.setToolTip(spec["help"])
-        row.addWidget(info)
+    row.setSpacing(6)
+    row.addWidget(_name(spec, fixed=False))
     row.addStretch(1)
     if value_label is not None:
+        row.addWidget(value_label)
+    return row
+
+
+def _row(spec: dict, *controls, value_label: QLabel | None = None,
+         stretch: bool = True) -> QHBoxLayout:
+    """A settings row: name | control(s) | value."""
+    row = QHBoxLayout()
+    row.setContentsMargins(0, 0, 0, 0)
+    row.setSpacing(8)
+    row.addWidget(_name(spec), 0, Qt.AlignVCenter)
+    if not stretch:
+        row.addStretch(1)
+    for c in controls:
+        row.addWidget(c, 1 if stretch else 0)
+    if value_label is not None:
+        value_label.setFixedWidth(VALUE_W)
+        value_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         row.addWidget(value_label)
     return row
 
@@ -56,9 +82,77 @@ def _vbox(widget: QWidget) -> QVBoxLayout:
 # -- numbers ------------------------------------------------------------------
 class JumpSlider(QSlider):
     """A slider whose handle jumps to where the bar is clicked (and can then be
-    dragged on in the same press), instead of stepping one page at a time."""
+    dragged on in the same press), instead of stepping one page at a time.
+
+    Fine control (D50): click it, then ← → (or ↑ ↓) move one step, Shift + arrow
+    ten steps, Home / End jump to the ends. Holding Shift while dragging moves
+    the handle ten times slower. The mouse wheel only changes a slider that has
+    been clicked, so scrolling the panel never changes a setting."""
+
+    focus_changed = Signal(bool)
+    FINE = 10.0
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self._fine = None          # (x, value) where a Shift-drag started
+        self._dragging = False
+
+    def keyPressEvent(self, e):
+        keys = {Qt.Key_Left: -1, Qt.Key_Down: -1, Qt.Key_Right: 1, Qt.Key_Up: 1}
+        if e.key() in keys and e.modifiers() & Qt.ShiftModifier:
+            self.setValue(self.value() + keys[e.key()] * 10 * self.singleStep())
+            return
+        super().keyPressEvent(e)
+
+    def wheelEvent(self, e):
+        if not self.hasFocus():
+            e.ignore()             # let the panel scroll
+            return
+        super().wheelEvent(e)
+
+    def _mark(self, on: bool) -> None:
+        self.setProperty("keys", "true" if on else "false")   # accent handle (theme QSS)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self.focus_changed.emit(on)
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self._mark(True)
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self._mark(False)
+
+    def _span(self) -> int:
+        opt = QStyleOptionSlider()
+        self.initStyleOption(opt)
+        st = self.style()
+        handle = st.subControlRect(QStyle.CC_Slider, opt, QStyle.SC_SliderHandle, self)
+        groove = st.subControlRect(QStyle.CC_Slider, opt, QStyle.SC_SliderGroove, self)
+        return max(1, groove.width() - handle.width())
+
+    def mouseMoveEvent(self, e):
+        if self._dragging and e.modifiers() & Qt.ShiftModifier:
+            x = e.position().x()
+            if self._fine is None:
+                self._fine = (x, float(self.value()))
+            per_px = (self.maximum() - self.minimum()) / self._span() / self.FINE
+            self.setValue(int(round(self._fine[1] + (x - self._fine[0]) * per_px)))
+            return
+        if self._fine is not None:       # Shift let go: carry on from here
+            self._fine = None
+        super().mouseMoveEvent(e)
+
+    def mouseReleaseEvent(self, e):
+        self._dragging = False
+        self._fine = None
+        super().mouseReleaseEvent(e)
 
     def mousePressEvent(self, e):
+        self._dragging = e.button() == Qt.LeftButton
+        self._fine = None
         if e.button() == Qt.LeftButton and self.orientation() == Qt.Horizontal:
             opt = QStyleOptionSlider()
             self.initStyleOption(opt)
@@ -93,13 +187,14 @@ class SliderWidget(ParamWidget):
         self.value_label.mouseDoubleClickEvent = lambda e: self._reset()
         self.value_label.setToolTip("Double-click to reset")
         lay = _vbox(self)
-        lay.addLayout(_header(spec, self.value_label))
         self.slider = JumpSlider(Qt.Horizontal)
         self.slider.setRange(0, self.n)
         self.slider.setSingleStep(1)
         self.slider.setPageStep(max(1, self.n // 20))
         self.slider.valueChanged.connect(self._moved)
-        lay.addWidget(self.slider)
+        keys = "← → one step · Shift + ← → ten · Shift-drag for fine moves"
+        self.slider.setToolTip(f"{spec['help']}\n{keys}" if spec.get("help") else keys)
+        lay.addLayout(_row(spec, self.slider, value_label=self.value_label))
         self.set_value(spec["default"])
 
     def _to_value(self, pos: int):
@@ -143,18 +238,14 @@ register("angle")(SliderWidget)
 class ToggleWidget(ParamWidget):
     def __init__(self, spec, parent=None):
         super().__init__(spec, parent)
-        lay = QHBoxLayout(self)
-        lay.setContentsMargins(0, 2, 0, 2)
-        self.box = QCheckBox(spec.get("label", spec["name"]))
+        lay = _vbox(self)
+        self.box = QCheckBox()
         self.box.setObjectName("toggle")
+        self.box.setAccessibleName(spec.get("label", spec["name"]))
         self.box.toggled.connect(lambda b: self.changed.emit(bool(b)))
-        lay.addWidget(self.box)
-        if spec.get("help"):
-            info = QLabel("ⓘ")
-            info.setObjectName("paramInfo")
-            info.setToolTip(spec["help"])
-            lay.addWidget(info)
-        lay.addStretch(1)
+        row = _row(spec, self.box, stretch=False)
+        row.itemAt(0).widget().setFixedWidth(LABEL_W * 2)
+        lay.addLayout(row)
         self.set_value(spec["default"])
 
     def value(self):
@@ -175,11 +266,12 @@ class ChoiceWidget(ParamWidget):
         self.options = [o["value"] for o in spec["options"]]
         labels = [o["label"] for o in spec["options"]]
         lay = _vbox(self)
-        lay.addLayout(_header(spec))
         self.combo = None
         self.group = None
         if len(self.options) <= SEGMENTED_MAX:
-            row = QHBoxLayout()
+            chips = QWidget()
+            row = QHBoxLayout(chips)
+            row.setContentsMargins(0, 0, 0, 0)
             row.setSpacing(0)
             self.group = QButtonGroup(self)
             self.group.setExclusive(True)
@@ -187,20 +279,25 @@ class ChoiceWidget(ParamWidget):
                 b = QPushButton(text)
                 b.setCheckable(True)
                 b.setObjectName("segment")
-                b.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+                b.setSizePolicy(QSizePolicy.Maximum, QSizePolicy.Fixed)
                 b.setMinimumWidth(20)
                 b.setToolTip(text)
                 self.group.addButton(b, i)
                 row.addWidget(b)
+            row.addStretch(1)
             self.group.idClicked.connect(lambda i: self.changed.emit(self.options[i]))
-            lay.addLayout(row)
+            if sum(len(t) for t in labels) > CHIP_CHARS:     # long: chips under the name
+                lay.addLayout(_header(spec))
+                lay.addWidget(chips)
+            else:
+                lay.addLayout(_row(spec, chips))
         else:
             self.combo = QComboBox()
             shrink_combo(self.combo)
             self.combo.addItems(labels)
             self.combo.currentIndexChanged.connect(
                 lambda i: self.changed.emit(self.options[i]) if i >= 0 else None)
-            lay.addWidget(self.combo)
+            lay.addLayout(_row(spec, self.combo))
         self.set_value(spec["default"])
 
     def set_options(self, spec) -> None:
@@ -254,10 +351,11 @@ class ColorWidget(ParamWidget):
         self.hex = QLabel()
         self.hex.setObjectName("paramValue")
         lay = _vbox(self)
-        row = _header(spec, self.hex)
-        self.swatch = Swatch(spec["default"])
+        self.swatch = Swatch(spec["default"], 26)
         self.swatch.clicked.connect(self._edit)
-        row.insertWidget(0, self.swatch)
+        row = _row(spec, self.swatch, stretch=False)
+        row.insertStretch(2, 0)
+        row.addWidget(self.hex)
         lay.addLayout(row)
         self.set_value(spec["default"])
 
@@ -340,9 +438,7 @@ class StepperWidget(ParamWidget):
         lay = _vbox(self)
         self.stepper = Stepper(int(spec["min"]), int(spec["max"]), int(spec["default"]))
         self.stepper.value_changed.connect(self.changed.emit)
-        row = _header(spec)
-        row.addWidget(self.stepper)
-        lay.addLayout(row)
+        lay.addLayout(_row(spec, self.stepper, stretch=False))
 
     def value(self):
         return self.stepper.value()
@@ -358,11 +454,15 @@ class TextWidget(ParamWidget):
     def __init__(self, spec, parent=None):
         super().__init__(spec, parent)
         lay = _vbox(self)
-        lay.addLayout(_header(spec))
         self.edit = QLineEdit()
         self.edit.setMaxLength(int(spec.get("max_length", 200)))
         self.edit.editingFinished.connect(self._done)
-        lay.addWidget(self.edit)
+        self.field = QWidget()
+        fl = QHBoxLayout(self.field)
+        fl.setContentsMargins(0, 0, 0, 0)
+        fl.setSpacing(4)
+        fl.addWidget(self.edit, 1)
+        lay.addLayout(_row(spec, self.field))
         self._value = ""
         self.set_value(spec["default"])
 
@@ -389,19 +489,12 @@ class FileTextWidget(TextWidget):
 
     def __init__(self, spec, parent=None):
         super().__init__(spec, parent)
-        row = QHBoxLayout()
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(2)
-        lay = self.layout()
-        lay.removeWidget(self.edit)
-        row.addWidget(self.edit, 1)
         self.browse = QToolButton()
         self.browse.setText("…")
         self.browse.setObjectName("smallButton")
         self.browse.setToolTip("Pick an image file")
         self.browse.clicked.connect(self._browse)
-        row.addWidget(self.browse)
-        lay.addLayout(row)
+        self.field.layout().addWidget(self.browse)
 
     def _browse(self):
         path, _ = QFileDialog.getOpenFileName(self, "Pick a shape image", "", self.FILTER)
@@ -422,6 +515,8 @@ class RangeBar(QWidget):
     def __init__(self, min_gap: float = 1.0, parent=None):
         super().__init__(parent)
         self.cuts: list[float] = []
+        self.colors: list[str] | None = None     # a color per part (else a tone ramp)
+        self.labels: list[str] | None = None     # text per part (else its number)
         self.min_gap = float(min_gap)
         self.drag = -1
         self.setMinimumHeight(30)
@@ -441,24 +536,40 @@ class RangeBar(QWidget):
 
     def paintEvent(self, _e):
         from PySide6.QtGui import QLinearGradient
+
+        from .. import theme
         qp = QPainter(self)
         qp.setRenderHint(QPainter.Antialiasing)
         b = self._bar()
-        g = QLinearGradient(b.topLeft(), b.topRight())
-        g.setColorAt(0, QColor("#f4f4f4"))
-        g.setColorAt(1, QColor("#161616"))
-        qp.setPen(QPen(QColor("#777777"), 1))
-        qp.setBrush(g)
-        qp.drawRoundedRect(b, 3, 3)
         edges = [0.0] + self.cuts + [100.0]
+        qp.setPen(QPen(theme.color("line2"), 1))
+        if self.colors and len(self.colors) == len(edges) - 1:
+            qp.setBrush(Qt.NoBrush)
+            for i, col in enumerate(self.colors):
+                r = QRectF(self._x(edges[i]), b.top(), self._x(edges[i + 1]) - self._x(edges[i]),
+                           b.height())
+                qp.fillRect(r, QColor(col))
+            qp.drawRoundedRect(b, 3, 3)
+        else:
+            g = QLinearGradient(b.topLeft(), b.topRight())
+            g.setColorAt(0, QColor("#f4f4f4"))
+            g.setColorAt(1, QColor("#161616"))
+            qp.setBrush(g)
+            qp.drawRoundedRect(b, 3, 3)
         for i in range(len(edges) - 1):
-            mid = (edges[i] + edges[i + 1]) / 2
-            qp.setPen(QColor("#111111") if mid < 50 else QColor("#f0f0f0"))
-            qp.drawText(QRectF(self._x(edges[i]), b.top(), self._x(edges[i + 1]) - self._x(edges[i]),
-                               b.height()), Qt.AlignCenter, str(i + 1))
+            r = QRectF(self._x(edges[i]), b.top(), self._x(edges[i + 1]) - self._x(edges[i]),
+                       b.height())
+            if self.colors and len(self.colors) == len(edges) - 1:
+                light = QColor(self.colors[i]).lightnessF() > 0.55
+            else:
+                light = (edges[i] + edges[i + 1]) / 2 < 50
+            qp.setPen(QColor("#111111") if light else QColor("#f0f0f0"))
+            text = self.labels[i] if self.labels and i < len(self.labels) else str(i + 1)
+            text = qp.fontMetrics().elidedText(text, Qt.ElideRight, int(r.width()) - 2)
+            qp.drawText(r, Qt.AlignCenter, text)
         for i, c in enumerate(self.cuts):
             x = self._x(c)
-            qp.setPen(QPen(QColor("#e0533d") if i == self.drag else QColor("#4a90d9"), 2))
+            qp.setPen(QPen(theme.color("text") if i == self.drag else theme.color("accent"), 2))
             qp.drawLine(QPointF(x, b.top()), QPointF(x, b.bottom()))
             qp.setBrush(qp.pen().color())
             qp.drawPolygon(QPolygonF([QPointF(x, b.bottom()), QPointF(x - 5, b.bottom() + 7),
@@ -517,6 +628,7 @@ class SplitsWidget(ParamWidget):
         self.bar.reset.connect(self._reset)
         lay.addWidget(self.bar)
         self._raw: list = []
+        self.spacing = spec.get("spacing", "even")
         self.parts = len(spec["default"]) + 1
         self.set_value(spec["default"])
 
@@ -530,7 +642,7 @@ class SplitsWidget(ParamWidget):
         self.changed.emit(self.value())
 
     def _reset(self):
-        self.bar.cuts = engine.split_cuts([], self.parts)
+        self.bar.cuts = engine.split_cuts([], self.parts, self.spacing)
         self._moved()
 
     def set_part_count(self, n: int) -> None:
@@ -544,8 +656,18 @@ class SplitsWidget(ParamWidget):
 
     def set_value(self, value):
         self._raw = list(value)
-        self.bar.cuts = engine.split_cuts(self._raw, self.parts)
+        self.bar.cuts = engine.split_cuts(self._raw, self.parts, self.spacing)
         self._show()
+
+    def set_colors(self, colors) -> None:
+        """Paint each part in its color (a palette's color ranges)."""
+        self.bar.colors = list(colors) if colors else None
+        self.bar.update()
+
+    def set_labels(self, labels) -> None:
+        """Text on each part (e.g. the shape a band draws)."""
+        self.bar.labels = list(labels) if labels else None
+        self.bar.update()
 
 
 def _ask_name(parent, what: str) -> str | None:
@@ -589,12 +711,6 @@ class PaletteWidget(ParamWidget):
         if self.library:
             row = QHBoxLayout()
             row.addStretch(1)
-            pick = QToolButton()
-            pick.setText("From image…")
-            pick.setObjectName("smallButton")
-            pick.setToolTip("Take this many colors from another picture file")
-            pick.clicked.connect(self._from_image)
-            row.addWidget(pick)
             files = QToolButton()
             files.setText("File")
             files.setObjectName("smallButton")
@@ -667,23 +783,6 @@ class PaletteWidget(ParamWidget):
         if c:
             self._value.append(c)
             self._emit()
-
-    def _from_image(self, path: str | None = None):
-        """Extract the palette from another picture ("another image" source)."""
-        if path is None:
-            path, _ = QFileDialog.getOpenFileName(
-                self, "Take colors from a picture", "",
-                "Images (*.png *.jpg *.jpeg *.webp *.bmp *.tif *.tiff *.gif);;All files (*)")
-        if not path:
-            return
-        try:
-            img = engine.load_image(path)
-        except engine.ImageLoadError as e:
-            QMessageBox.warning(self, "Could not open image", str(e))
-            return
-        n = max(self.min_colors, len(self._value))
-        self._value = engine.extract_palette(img, n, "median_cut")
-        self._emit()
 
     def _import(self, path: str | None = None):
         """Read a palette file (.hex, .gpl, .txt or a PNG strip) into the swatches."""
