@@ -1,56 +1,121 @@
+<div align="center">
+
 # Effects Engine (E²)
 
-A Windows desktop app for creative image effects: dithering, palettes, halftone, glitch, glow and more, in an editable effect stack with live preview and full-resolution export.
+Turn photos into dithered, printed, glitched or glowing pictures on Windows, with a live preview and full-resolution export.
 
-**Status:** v1.0.0: images, plus animated GIFs, image sequences, moving-picture animation and video with time effects.
+[![Release](https://img.shields.io/badge/release-v1.0.0-c6e86b)](https://github.com/Pratyushm982/photo-edit/releases)
+[![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#-download-and-install)
+[![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-## Download and use (no Python needed)
+[Download](#-download-and-install) •
+[Tour](#-a-quick-tour) •
+[Features](#-what-it-can-do) •
+[How it works](#-how-it-works) •
+[Command line](#-command-line) •
+[Work on it](#-work-on-it) •
+[Docs](#-documentation) •
+[Built on](#-built-on) •
+[Licence](#-licence)
 
-Open the [Releases page](https://github.com/Pratyushm982/photo-edit/releases) and pick one of the two downloads from the newest release. Don't use GitHub's green **Code → Download ZIP** button: that is the source code, not the app.
+<img src="docs/images/main-window.png" width="100%" alt="Effects Engine main window with a halftone effect on a photo of the moon">
 
-**Installer (recommended):** download `EffectsEngine-<version>-win64-setup.exe` and run it.
+</div>
 
-- It asks whether to install **for you only** (no admin password, goes into your own user folder) or **for all users** of the PC (needs admin).
-- It adds the app to the Start menu, with an optional desktop shortcut.
-- To remove it, use **Settings → Apps → Installed apps → Effects Engine → Uninstall**. Your presets and themes are kept.
+## What it is
 
-**Zip (portable, nothing installed):** download `EffectsEngine-<version>-win64.zip` (about 180 MB).
+Effects Engine is a desktop app for making images look like something else: newspaper halftone, a 1-bit dither, a riso print, an old CRT, a glitched VHS frame, ASCII text. You open a picture, stack effects on it like layers, tune each one with sliders while the preview updates, and save the result at full size.
 
-- Unzip it anywhere you can write to, for example `Documents\EffectsEngine` (about 470 MB unzipped).
-- Run `EffectsEngine\EffectsEngine.exe`. To remove it, delete the folder.
+It runs entirely on your computer. Nothing is uploaded. Besides still images it also handles animated GIFs, image sequences and video, and it can animate a still picture.
 
-The app is not code-signed yet, so Windows may say "Windows protected your PC" when you run the installer or the app: click **More info → Run anyway**. The very first start takes a little longer while the effects are prepared.
+## ⬇ Download and install
 
-Needs 64-bit Windows 10 or 11 and 4 GB RAM (8 GB or more for photos above 20 MP). Your presets and themes are kept in `%APPDATA%\EffectsEngine`. See the [user guide](docs/USER_GUIDE.md). Bundled open-source software and licences: [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+Get the app from the **[Releases page](https://github.com/Pratyushm982/photo-edit/releases)**. You don't need Python. Don't use GitHub's green **Code → Download ZIP** button: that gives you the source code, not the app.
 
-## Run from the source code
+| Download | What to do |
+|---|---|
+| `EffectsEngine-<version>-win64-setup.exe` (recommended) | Run it. Choose **for me only** (no admin needed) or **for all users**. It adds a Start menu entry. Uninstall it from **Settings → Apps**. |
+| `EffectsEngine-<version>-win64.zip` (portable) | Unzip it anywhere you can write to and run `EffectsEngine\EffectsEngine.exe`. To remove it, delete the folder. |
 
-For people who want to change the code, or if there is no release yet. Needs Windows, [Python 3.14 (64-bit)](https://www.python.org/downloads/windows/) with the `py` launcher, and about 1.5 GB of disk for the libraries.
+- The app isn't code-signed yet, so Windows may say *"Windows protected your PC"*. Click **More info → Run anyway**.
+- The first start takes a little longer while the effects are compiled in the background. Later starts are quick.
+- Requirements: 64-bit Windows 10 or 11 and 4 GB RAM (8 GB for photos above 20 MP).
+- Your presets, palettes and themes are kept in `%APPDATA%\EffectsEngine`.
 
-1. Get the code: `git clone https://github.com/Pratyushm982/photo-edit.git` (or **Code → Download ZIP** and unzip it), then open PowerShell in that folder.
-2. Make a private Python environment and install the libraries (once):
+## 🧭 A quick tour
+
+**1. Open a picture.** Use **Open**, drag and drop, or paste (Ctrl+V). The preview fills the left side. The floating toolbar has zoom, split view, show-original and a pixel inspector.
+
+**2. Add effects as layers.** **Add effect** opens a browser of all 85 effects, grouped into families, each with a preview. Every effect becomes a card in **Effect layers**. You can open several cards at once, drag them to reorder, hide them, duplicate them, and set each one's blend mode and strength. The **Source** card at the top sets the photo's tone before any layer.
+
+<img src="docs/images/add-effect.png" width="100%" alt="Add effect browser showing the error diffusion family">
+
+**3. Or start from a look.** **Presets** shows ready-made looks (print, riso, CRT, VHS, terminal text, glow and more) on the same sample picture. Click one to try it and **Done** to keep it. You can save, import and export your own. **Randomize** shuffles the active layer, and **Variations** shows four random takes to pick from.
+
+<img src="docs/images/presets.png" width="100%" alt="Presets window with a grid of looks applied to the moon photo">
+
+**4. Save.** **Save** renders the full-resolution image, **Copy** puts it on the clipboard, and **Batch export** runs the same stack over a whole folder.
+
+**5. Make it yours.** **Appearance** has seven themes, and you can build and save your own. The area around the picture always stays neutral grey, so a theme never changes how your image looks.
+
+<img src="docs/images/themes.png" width="70%" alt="Appearance window with seven themes">
+
+Every button, slider and shortcut is explained in the **[user guide](docs/USER_GUIDE.md)**.
+
+## ✨ What it can do
+
+| Area | What's included |
+|---|---|
+| **Dithering** (63 methods) | Error diffusion (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Ostromoukhov and more), noise and space-filling (blue noise, Riemersma, dot diffusion, Direct Binary Search), ordered and threshold (Bayer, clustered dot), patterns, halftone (AM, CMYK, riso, shape dither), lines and modulation, drawing, ASCII, glitch dithers |
+| **Colour** | Ink and paper, palettes taken from the picture, from another image, from a gradient or from the built-in library; colour ranges you can drag; gradient maps |
+| **Effects** (22) | Glow and bloom, chromatic aberration, CRT, VHS, pixel sort, grain, blur, edges, bevel, vignette, pixelate and more |
+| **Layers** | An ordered stack with 14 blend modes, per-layer strength, show/hide, undo/redo, and stack files you can save and reopen |
+| **Export** | PNG, JPG, WebP, BMP, TIFF, plus SVG for flat-colour results. Integer upscale that keeps dots crisp, transparent background, DPI |
+| **Motion** | Animated GIFs, numbered image sequences, video (MP4, MOV, WebM, MKV, AVI), seamless loops from a still picture, and time effects such as trails, afterglow, strobe and datamosh. Export to GIF, PNG frames or H.264 MP4 with sound |
+
+## ⚙ How it works
+
+```
+ picture ──► Source (tone) ──► layer 1 ──► layer 2 ──► … ──► preview / export
+                                 │           │
+                          each layer = one effect + its settings + blend mode
+```
+
+- **The stack is just settings.** A stack is a list of effects with their settings, saved as JSON. Presets and stack files are the same thing, so a look made in the app renders the same way from the command line.
+- **The engine and the app are separate.** `engine/` is pure Python (NumPy, OpenCV, Numba): image and settings in, image out. It never imports anything from the interface. `ui/` is the PySide6 (Qt) app and uses only the engine's public API.
+- **Speed.** Per-pixel algorithms such as error diffusion are compiled with Numba, so the preview updates while you drag a slider. The preview renders at reduced size, and sizes are scaled so it matches the full-resolution export.
+- **Effects are plug-ins.** Each effect is one Python file that declares its parameters. The engine finds it at start-up and the app builds its controls from those parameters, so adding an effect needs no interface code.
+- **Repeatable.** All randomness is seeded, so the same settings always give the same picture.
+
+## 💻 Command line
+
+Everything the app renders can also be rendered from a terminal. After [setting up from source](#run-from-source):
 
 ```powershell
-py -3.14 -m venv .venv
+.\.venv\Scripts\python -m engine.cli render tests\data\sample.jpg --preset example-neon-ridgeline --out out\neon.png
 ```
 ```powershell
-.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python -m engine.cli render tests\data\clip.mp4 --settings tests\data\p4_bayer_palette.json --out out\clip.mp4
+```
+```powershell
+.\.venv\Scripts\python -m engine.cli batch path\to\photos --settings tests\data\p3_palette4.json --out out\batch
 ```
 
-3. Start the app:
+The output format comes from the file extension (`.gif` writes an animated GIF, `.mp4` a video). Other commands: `list` (every effect), `presets` (every preset) and `bench --all` (time every effect). Add `--help` to any command for its options.
+
+## 🛠 Work on it
+
+### Run from source
+
+Needs Windows, [Python 3.14 (64-bit)](https://www.python.org/downloads/windows/) and about 1.5 GB of disk for the libraries.
 
 ```powershell
-.\.venv\Scripts\python main.py
+git clone https://github.com/Pratyushm982/photo-edit.git
 ```
-
-## Contributing
-
-Anyone can read and download this repository, but only the owner can change it. To suggest a change, fork the repository on GitHub, make the change in your fork, and open a pull request; to report a bug, open an issue and attach the log file (`%APPDATA%\EffectsEngine\logs\effects_engine.log`). Adding an effect needs no UI code: see [docs/ADDING_AN_EFFECT.md](docs/ADDING_AN_EFFECT.md).
-
-## Developer setup (Windows, PowerShell)
-
-Requires Python 3.14 (64-bit). This installs the libraries plus the test tools:
-
+```powershell
+cd photo-edit
+```
 ```powershell
 py -3.14 -m venv .venv
 ```
@@ -58,72 +123,73 @@ py -3.14 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements-dev.txt
 ```
 ```powershell
-.\.venv\Scripts\python -m pytest -q
-```
-
-Always run commands with `.\.venv\Scripts\python`, not the bare `py` launcher.
-
-## Command line
-
-Render one image with a settings file or a preset (the format comes from the extension; `.svg` works for flat-color results):
-
-```powershell
-.\.venv\Scripts\python -m engine.cli render tests\data\sample.jpg --preset example-neon-ridgeline --out out\neon.png
-```
-
-Animated GIFs, folders of numbered images and settings with an `animate` block (a still made to move) render frame by frame: a `.gif` output writes an animated GIF, `--sequence` a folder of PNG frames, `--frame N` one frame:
-
-```powershell
-.\.venv\Scripts\python -m engine.cli render tests\data\anim.gif --settings tests\data\p4_bayer_palette.json --out out\p17.gif
-```
-```powershell
-.\.venv\Scripts\python -m engine.cli render tests\data\sample.jpg --settings tests\data\p17_animate_wave.json --out out\p17_anim.gif --scale 0.5
-```
-
-Videos (MP4, MOV, WebM …) stream frame by frame; an `.mp4` output writes H.264 with the clip's sound. `--start`/`--end` trim (frame numbers), `--crf` sets the quality (0–51, default 18), `--no-audio` leaves the sound out:
-
-```powershell
-.\.venv\Scripts\python -m engine.cli render tests\data\clip.mp4 --settings tests\data\p4_bayer_palette.json --out out\p18.mp4
-```
-
-Render a folder with one stack (exit code 1 when some files fail; see `batch_log.txt`):
-
-```powershell
-.\.venv\Scripts\python -m engine.cli batch path\to\photos --settings tests\data\p3_palette4.json --out out\batch
-```
-
-Time every effect at preview and full resolution:
-
-```powershell
-.\.venv\Scripts\python -m engine.cli bench --all
-```
-
-`list` shows every effect and `presets` every preset. Generated files go to `out\` (ignored by git).
-
-## Run the app
-
-```powershell
 .\.venv\Scripts\python main.py
 ```
 
-Open an image with **Open**, drag and drop, or paste (Ctrl+V). Click **Add effect** to put an effect on as a layer, adjust the picture's tone in the **Source** card, open several layer cards at once and drag them to reorder, or start from a look in **Presets**. **Save** exports at full resolution in the chosen format (☀ for options), **Copy** puts the result on the clipboard, and the ☰ menu has **Batch export…**. **Appearance** switches between seven themes or makes your own. You can also pass an image: `main.py path\to\image.jpg`.
+Always run commands with `.\.venv\Scripts\python`, not the bare `py` launcher. You can pass an image to open: `main.py path\to\image.jpg`.
 
-Logs go to `%APPDATA%\EffectsEngine\logs`.
-
-Offscreen self-check (loads, builds a stack, applies a preset, exports `out\smoke.png`, copies to the clipboard):
+### Run the tests
 
 ```powershell
-$env:QT_QPA_PLATFORM='offscreen'; .\.venv\Scripts\python main.py tests\data\sample.jpg --smoke-test; Remove-Item Env:QT_QPA_PLATFORM
+.\.venv\Scripts\python -m pytest -q
 ```
 
-## Build the Windows app
+Every effect is checked automatically: valid defaults, correct output shape, no NaNs, input left untouched, the same seed gives the same result, a half-size preview matches the full render, and it stays within a time budget.
+
+### Add an effect
+
+An effect is one file. Scaffold it, fill in `apply()`, and it shows up in the app, the command line and the tests:
+
+```powershell
+.\.venv\Scripts\python tools\new_effect.py my_effect --stage effect --category "Light"
+```
+
+The step-by-step guide, with the rules every effect follows, is **[docs/ADDING_AN_EFFECT.md](docs/ADDING_AN_EFFECT.md)**.
+
+### Where things live
+
+| Folder | What's in it |
+|---|---|
+| `engine/` | The processing engine: `core/` (stack, pipeline, parameters), `dither/`, `effects/`, `color/`, `io/`, `presets/`, `cli.py` |
+| `ui/` | The PySide6 desktop app |
+| `tests/` | pytest suite and sample data |
+| `tools/` | Effect scaffold, Windows build script, blue-noise generator |
+| `packaging/` | PyInstaller spec, installer script, bundled licence texts |
+| `main.py` | Starts the app |
+
+### Build the Windows app
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\build_windows.ps1
 ```
 
-This makes `dist\EffectsEngine\EffectsEngine.exe` (PyInstaller, one folder), `dist\EffectsEngine-<version>-win64.zip` and the installer `dist\EffectsEngine-<version>-win64-setup.exe`. The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`); without it the build skips that step. The installer script is `packaging\installer.iss`.
+This creates `dist\EffectsEngine\EffectsEngine.exe`, the portable zip and, if [Inno Setup 6](https://jrsoftware.org/isinfo.php) is installed, the installer.
 
-## Licence
+### Contributing
 
-Effects Engine is free software under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version. It comes with no warranty. The Windows build also bundles third-party software under its own licences: see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+To suggest a change, fork the repository, make the change in your fork and open a pull request. To report a bug, open an issue and attach the log file from `%APPDATA%\EffectsEngine\logs\effects_engine.log`.
+
+## 📚 Documentation
+
+| Document | For |
+|---|---|
+| [User guide](docs/USER_GUIDE.md) | Every part of the app, animation and video, keyboard shortcuts, where your files are kept |
+| [Adding an effect](docs/ADDING_AN_EFFECT.md) | Writing a new effect in one file |
+| [Third-party software](docs/THIRD_PARTY.md) | What the Windows build bundles, and under which licences |
+
+## 🙏 Built on
+
+The code is our own, but several methods come from published research and open data:
+
+- **Error-diffusion kernels**: the published Floyd–Steinberg, Jarvis–Judice–Ninke, Stucki, Burkes, Sierra, Stevenson–Arce and Atkinson kernels. The Diagonal, Kist, Pigeon, Shiau–Fan, Xot, 2-D and "false" Floyd–Steinberg tables follow the data published with the open-source [libdither](https://github.com/robertkist/libdither) library (data only).
+- **Ostromoukhov**: V. Ostromoukhov, *A Simple and Efficient Error-Diffusion Algorithm*, SIGGRAPH 2001 (variable-coefficient table).
+- **Direct Binary Search**: M. Analoui and J. Allebach. **Dot diffusion**: D. Knuth. **Riemersma dithering** along a Hilbert curve.
+- **Colour**: the [Oklab](https://bottosson.github.io/posts/oklab/) colour space by Björn Ottosson for perceptual colour matching; median cut, k-means and Xiaolin Wu's quantizer for extracting palettes.
+- **Fonts** (SIL Open Font License): [Inter](https://github.com/rsms/inter), [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
+- **Sample picture**: the full-moon photo used in previews and tests is from [Unsplash](https://unsplash.com/photos/full-moon-photography-uIf6H1or1nE) (Unsplash License).
+
+The libraries the app runs on (Python, Qt/PySide6, NumPy, OpenCV, Numba, Pillow, FFmpeg) and their licences are listed in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+
+## 📄 Licence
+
+Effects Engine is free software under the [GNU General Public License v3.0](LICENSE) or (at your option) any later version, with no warranty. The Windows build also bundles third-party software under its own licences: see [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
