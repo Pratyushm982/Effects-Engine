@@ -117,6 +117,12 @@ def _draw(name: str, p: QPainter, c: QColor) -> None:
         p.drawPolyline([P(7, 10), P(12, 15), P(17, 10)])
     elif name == "chevron_up":
         p.drawPolyline([P(7, 14), P(12, 9), P(17, 14)])
+    elif name == "arrow_up":
+        p.drawLine(P(12, 19), P(12, 5.5))
+        p.drawPolyline([P(6.5, 11), P(12, 5.5), P(17.5, 11)])
+    elif name == "arrow_down":
+        p.drawLine(P(12, 5), P(12, 18.5))
+        p.drawPolyline([P(6.5, 13), P(12, 18.5), P(17.5, 13)])
     elif name == "chevron_left":
         p.drawPolyline([P(14, 7), P(9, 12), P(14, 17)])
     elif name == "chevron_right":

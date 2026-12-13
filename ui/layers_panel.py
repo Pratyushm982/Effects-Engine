@@ -5,7 +5,8 @@ A layer card has a tab with the effect's name, a header in the effect family's
 colour (drag grip, blend summary, "moving" chip when animated, show / hide,
 duplicate, remove, open / close) and, when open, every setting of the layer:
 the effect picker, the effect's own settings and its Blend section. Several
-cards can be open at once. Drag a card by its grip to reorder.
+cards can be open at once. Drag a card by its grip, or use its up / down
+arrows, to reorder.
 
 Nothing here is effect-specific: the cards are built from the engine's
 schemas (ParamPanel and the param widget registry), so a new effect needs no
@@ -13,7 +14,7 @@ UI code.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QMimeData, QPoint, QRectF, QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QPoint, QRectF, QSignalBlocker, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QDrag, QFont, QFontMetrics, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFrame, QGraphicsOpacityEffect, QGridLayout,
                                QHBoxLayout,
@@ -152,9 +153,16 @@ class _Grip(QLabel):
         fade = QGraphicsOpacityEffect(self.card)
         fade.setOpacity(0.4)
         self.card.setGraphicsEffect(fade)
+        router = _DropRouter(self.card.lp.list)
+        QApplication.instance().installEventFilter(router)
         try:
             drag.exec(Qt.MoveAction)
         finally:
+            QApplication.instance().removeEventFilter(router)
+            try:
+                router.target.marker.hide()
+            except RuntimeError:
+                pass
             try:
                 self.card.setGraphicsEffect(None)
             except RuntimeError:          # the card was rebuilt by the move
@@ -471,6 +479,12 @@ class LayerCard(_CardBase):
                                "(Motion…)")
         self.moving.hide()
         self.head.addWidget(self.moving)
+        self.up_button = _icon_button("arrow_up", "Move this layer up (applied earlier)",
+                                      lambda: panel.move_by(self.node_id, -1), on, 16)
+        self.down_button = _icon_button("arrow_down", "Move this layer down (applied later)",
+                                        lambda: panel.move_by(self.node_id, 1), on, 16)
+        self.head.addWidget(self.up_button)
+        self.head.addWidget(self.down_button)
         self.eye = _icon_button("eye", "Show or hide this layer", None, on, 16)
         self.eye.clicked.connect(self._toggle_enabled)
         self.head.addWidget(self.eye)
@@ -583,12 +597,11 @@ class LayerCard(_CardBase):
 
 # -- the column -----------------------------------------------------------------------------
 class _CardList(QWidget):
-    """The cards; accepts card drops to reorder."""
+    """The cards, plus the line that shows where a dragged card will land."""
 
     def __init__(self, panel: "LayersPanel"):
         super().__init__()
         self.lp = panel
-        self.setAcceptDrops(True)
         self.lay = QVBoxLayout(self)
         self.lay.setContentsMargins(0, 0, 0, 0)
         self.lay.setSpacing(10)
@@ -597,47 +610,81 @@ class _CardList(QWidget):
         self.marker.setFixedHeight(4)
         self.marker.hide()
 
-    def _index_at(self, y: float) -> int:
+    def index_at(self, y: float) -> int:
+        """Where a card dropped at height `y` (this widget's coordinates) goes.
+        Anything above the first card's middle, the Source card and the
+        buttons included, means "first"; below the last card means "last"."""
         cards = self.lp.cards
         for i, c in enumerate(cards):
             if y < c.geometry().center().y():
                 return i
         return len(cards)
 
-    def dragEnterEvent(self, e):
-        if e.mimeData().hasFormat(MIME):
-            e.acceptProposedAction()
-
-    def dragMoveEvent(self, e):
-        if not e.mimeData().hasFormat(MIME):
-            return
-        e.acceptProposedAction()
-        i = self._index_at(e.position().y())
+    def show_marker(self, i: int) -> None:
         cards = self.lp.cards
         if not cards:
             return
         y = cards[i].geometry().top() - 7 if i < len(cards) else cards[-1].geometry().bottom() + 3
-        self.marker.setGeometry(0, int(y), self.width(), 4)
+        self.marker.setGeometry(0, max(0, int(y)), self.width(), 4)
         self.marker.show()
         self.marker.raise_()
 
-    def dragLeaveEvent(self, _e):
-        self.marker.hide()
-
-    def dropEvent(self, e):
-        self.marker.hide()
-        if not e.mimeData().hasFormat(MIME):
-            return
-        nid = bytes(e.mimeData().data(MIME)).decode("utf-8")
+    def drop(self, node_id: str, i: int) -> None:
         ids = [c.node_id for c in self.lp.cards]
-        if nid not in ids:
+        if node_id not in ids:
             return
-        i = self._index_at(e.position().y())
-        cur = ids.index(nid)
+        cur = ids.index(node_id)
         target = i - 1 if i > cur else i
-        e.acceptProposedAction()
         if target != cur:
-            self.lp.model.move_layer(nid, target)
+            self.lp.model.move_layer(node_id, target)
+
+
+class _DropRouter(QObject):
+    """Handles a layer drag anywhere over the right-hand column.
+
+    Installed on the application only while a card is dragged. Without it
+    the drop belonged to the card list alone, so the gap above the first
+    card, the Source card and any setting inside an open card that takes
+    drops of its own (text boxes) showed the "not allowed" cursor."""
+
+    def __init__(self, target: _CardList):
+        super().__init__(target)
+        self.target = target
+
+    def _pos(self, obj, e):
+        """The event's position in the card list, or None when it is outside
+        the column."""
+        if not isinstance(obj, QWidget):
+            return None
+        gp = obj.mapToGlobal(e.position().toPoint())
+        panel = self.target.lp
+        if not panel.rect().contains(panel.mapFromGlobal(gp)):
+            return None
+        return self.target.mapFromGlobal(gp)
+
+    def eventFilter(self, obj, e):
+        t = e.type()
+        if t not in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop) or \
+                not e.mimeData().hasFormat(MIME):
+            return False
+        try:
+            pos = self._pos(obj, e)
+        except RuntimeError:               # the list was rebuilt away
+            return False
+        if pos is None:
+            self.target.marker.hide()
+            e.ignore()
+            return True
+        i = self.target.index_at(pos.y())
+        e.setDropAction(Qt.MoveAction)
+        e.accept()
+        if t == QEvent.Drop:
+            self.target.marker.hide()
+            nid = bytes(e.mimeData().data(MIME)).decode("utf-8")
+            QTimer.singleShot(0, lambda: self.target.drop(nid, i))   # after the drag ends
+        else:
+            self.target.show_marker(i)
+        return True
 
 
 class LayersPanel(QFrame):
@@ -699,7 +746,8 @@ class LayersPanel(QFrame):
         head.addWidget(self.count)
         head.addStretch(1)
         lay.addLayout(head)
-        self.help = QLabel("Applied top to bottom · drag ⠿ to reorder · click a name to open/close")
+        self.help = QLabel("Applied top to bottom · drag the dotted grip or use the "
+                           "arrows to reorder · click a name to open/close")
         self.help.setObjectName("helpText")
         self.help.setWordWrap(True)
         lay.addWidget(self.help)
@@ -837,6 +885,11 @@ class LayersPanel(QFrame):
             self.cards.append(card)
             if self._open.get(node["id"], node["id"] == self.model.active):
                 card.set_open(True)
+        for i, card in enumerate(self.cards):
+            card.up_button.setEnabled(i > 0)
+            card.down_button.setEnabled(i < len(self.cards) - 1)
+            card.up_button.setVisible(len(self.cards) > 1)
+            card.down_button.setVisible(len(self.cards) > 1)
         self.count.setText(str(len(layers)))
         self.empty.setVisible(not layers)
         self.help.setVisible(len(layers) >= 2)      # reordering means something from two
@@ -864,6 +917,16 @@ class LayersPanel(QFrame):
     def _show_active(self) -> None:
         for c in self.cards:
             c.set_active(c.node_id == self.model.active)
+
+    def move_by(self, node_id: str, step: int) -> None:
+        """Move a layer one place up (-1) or down (+1); one undo step."""
+        ids = self.rows()
+        if node_id not in ids:
+            return
+        i = ids.index(node_id) + step
+        if 0 <= i < len(ids):
+            self.model.set_active(node_id)
+            self.model.move_layer(node_id, i)
 
     # -- helpers for the window and tests ---------------------------------------------------
     def rows(self) -> list[str]:

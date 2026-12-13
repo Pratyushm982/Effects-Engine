@@ -693,3 +693,79 @@ def test_drag_shows_no_picture_under_the_mouse(app):
     img = blank_drag_pixmap().toImage()
     assert (img.width(), img.height()) == (1, 1)
     assert img.pixelColor(0, 0).alpha() == 0
+
+
+def _layer_drag(router, widget, pos, node_id, kind):
+    """Hand `router` a layer drag event of `kind` as Qt would during a real drag:
+    on `widget` or its nearest parent that takes drops (`pos` in `widget`'s
+    coordinates). Qt drops events sent by hand when no drag is running, so the
+    router is called directly. Returns whether the drag was accepted."""
+    from PySide6.QtCore import QEvent, QMimeData, QPointF, Qt
+    from PySide6.QtGui import QDragMoveEvent, QDropEvent
+    from ui.layers_panel import MIME
+    while not widget.acceptDrops():
+        pos = widget.mapToParent(pos)
+        widget = widget.parentWidget()
+    md = QMimeData()
+    md.setData(MIME, node_id.encode("utf-8"))
+    if kind == QEvent.Drop:
+        e = QDropEvent(QPointF(pos), Qt.MoveAction, md, Qt.LeftButton, Qt.NoModifier)
+    else:
+        e = QDragMoveEvent(pos, Qt.MoveAction, md, Qt.LeftButton, Qt.NoModifier, kind)
+    e.ignore()
+    assert router.eventFilter(widget, e) is True
+    return e.isAccepted()
+
+
+def test_drag_second_layer_to_the_top_anywhere_above(window, app):
+    """Dropping the 2nd card over the Source card, the gap above the 1st card or
+    a text box inside the open 1st card moves it to the top (these showed the
+    "not allowed" cursor before)."""
+    from PySide6.QtCore import QEvent, QPoint
+    from PySide6.QtWidgets import QLineEdit
+    from ui.layers_panel import _DropRouter
+    lp = window.layers_panel
+    window.resize(1400, 900)
+    window.show()
+    m = window.model
+    a = m.add_layer("dither.ascii")
+    b = m.add_layer("tone.adjust")
+    lp.card(a)                                                   # first card open
+    app.processEvents()
+    router = _DropRouter(lp.list)
+    text_box = lp.card(a).findChild(QLineEdit)
+    assert text_box is not None and text_box.acceptDrops()      # what used to block it
+    for target, pos in ((lp.source_card, QPoint(20, 10)),
+                        (lp.list, QPoint(20, 2)),
+                        (text_box, QPoint(3, 3))):
+        assert _layer_drag(router, target, pos, b, QEvent.DragMove), type(target).__name__
+        assert not lp.list.marker.isHidden() and lp.list.marker.y() == 0
+    far = window.canvas if hasattr(window, "canvas") else None   # outside the column
+    if far is not None:
+        assert not _layer_drag(router, far, QPoint(5, 5), b, QEvent.DragMove)
+    assert _layer_drag(router, text_box, QPoint(3, 3), b, QEvent.Drop)
+    app.processEvents()
+    assert lp.rows() == [b, a]
+    m.undo()
+    assert lp.rows() == [a, b]
+
+
+def test_layer_up_down_buttons(window, app):
+    lp = window.layers_panel
+    m = window.model
+    a = m.add_layer("tone.adjust")
+    assert lp.card(a).up_button.isHidden()                       # one layer: nothing to move
+    b = m.add_layer("dither.bayer")
+    c = m.add_layer("dither.atkinson")
+    first, mid, last = (lp.card(n) for n in (a, b, c))
+    assert not first.up_button.isEnabled() and first.down_button.isEnabled()
+    assert mid.up_button.isEnabled() and mid.down_button.isEnabled()
+    assert last.up_button.isEnabled() and not last.down_button.isEnabled()
+    lp.card(c).up_button.click()
+    assert lp.rows() == [a, c, b] and m.active == c
+    lp.card(c).up_button.click()
+    assert lp.rows() == [c, a, b]
+    lp.card(c).down_button.click()
+    assert lp.rows() == [a, c, b]
+    m.undo()
+    assert lp.rows() == [c, a, b]
