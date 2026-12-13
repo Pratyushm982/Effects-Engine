@@ -24,8 +24,8 @@ OTHER = list(SPECS)
 # fixed machine palettes or overprinted inks)
 MULTI_TONE = {"dither.handheld", "dither.attribute_cells", "dither.posterize", "dither.halftone",
               "dither.dot_grid",
-              "dither.riso", "dither.pop_art", "dither.ascii"}
-OWN_COLORS = {"dither.attribute_cells", "dither.riso", "dither.pop_art", "dither.ascii"}
+              "dither.riso", "dither.pop_art", "dither.ascii", "dither.devanagari"}
+OWN_COLORS = {"dither.attribute_cells", "dither.riso", "dither.pop_art", "dither.ascii", "dither.devanagari"}
 # flat gray in, about the same share of light pixels out
 TONE_TRUE = ["dither.bayer", "dither.pattern", "dither.square_halftone", "dither.handheld", "dither.tile_pattern", "dither.halftone",
              "dither.clustered_dot", "dither.coarse_dots", "dither.turing", "dither.line_screen",
@@ -93,15 +93,15 @@ def test_pattern_maps_tile_and_cover_evenly(name):
 
 
 def test_method_catalog():
-    assert len(SPECS) == 37
+    assert len(SPECS) == 38
     cats = {}
     for s in SPECS.values():
         cats.setdefault(s.category, []).append(s.id)
     assert {k: len(v) for k, v in cats.items()} == {
         "Ordered & threshold": 5, "Pattern": 3, "Halftone": 9, "Lines & modulation": 9,
-        "Drawing": 5, "ASCII / text": 1,
+        "Drawing": 5, "ASCII / text": 2,
         "Glitch dither": 5}
-    assert len([s for s in all_effects() if s.stage == "dither"]) == 63
+    assert len([s for s in all_effects() if s.stage == "dither"]) == 64
 
 
 @pytest.mark.parametrize("effect", sorted(set(OTHER) - MULTI_TONE))

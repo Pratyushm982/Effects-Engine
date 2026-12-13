@@ -305,12 +305,15 @@ class Splits(Param):
 
 
 class Text(Param):
-    """A short line of text (e.g. a custom character set)."""
+    """A short line of text (e.g. a custom character set). `picker` optionally
+    lists groups of characters, [label, [items]], that the UI offers in a grid
+    (for scripts the user may not have a keyboard for)."""
 
     type_name = "text"
 
-    def __init__(self, name, default="", *, max_length=200, **kw):
+    def __init__(self, name, default="", *, max_length=200, picker=None, **kw):
         self.max_length = max_length
+        self.picker = [[str(label), [str(c) for c in items]] for label, items in (picker or [])]
         super().__init__(name, default, **kw)
 
     def validate(self, value):
@@ -326,4 +329,6 @@ class Text(Param):
     def schema(self):
         d = super().schema()
         d["max_length"] = self.max_length
+        if self.picker:
+            d["picker"] = self.picker
         return d

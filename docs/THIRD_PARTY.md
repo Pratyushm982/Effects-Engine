@@ -12,6 +12,7 @@ The Windows build of Effects Engine bundles the projects below. Their full licen
 | NumPy | 2.5.5 | image arrays | BSD-3-Clause | Also bundles OpenBLAS (BSD-3-Clause) and small parts under 0BSD, MIT, Zlib and CC0 (each file copied). |
 | OpenCV (opencv-python-headless) | 5.1.0.95 | filters, color conversion, image files | Apache-2.0 | The wheel bundles third-party libraries, including FFmpeg under LGPL-2.1 (`LICENSE-3RD-PARTY.txt`). |
 | Pillow | 13.0.0 | image files, glyph rendering | MIT-CMU (HPND) | Bundles libjpeg-turbo, libpng, zlib, libtiff, libwebp, FreeType and others (listed in its `LICENSE`). |
+| uharfbuzz (HarfBuzz) | 0.57.0 (HarfBuzz 15.0.0) | shaping and drawing Hindi syllables for Devanagari Art (Phase 19, D51) | uharfbuzz: Apache-2.0; HarfBuzz: "Old MIT" | The wheel builds HarfBuzz into `uharfbuzz\_harfbuzz.pyd`; its own `LICENSE` is copied, HarfBuzz's licence is `HARFBUZZ-COPYING.txt` (from the 15.0.0 sources), and `HARFBUZZ-NOTICE.txt` explains both. |
 | Numba | 0.68.1 | compiled kernels | BSD-2-Clause | `LICENSES.third-party` lists code it includes. |
 | llvmlite (LLVM) | 0.50.0 | Numba's compiler | BSD-2-Clause; LLVM: Apache-2.0 WITH LLVM-exception | |
 | imageio-ffmpeg | 0.8.2 | video in and out (Phase 18) | BSD-2-Clause | Python wrapper; it ships the FFmpeg program below. |
@@ -53,7 +54,7 @@ The interface uses three fonts bundled in `ui/resources/fonts`, all under the SI
 | Space Grotesk (Bold) | github.com/floriankarsten/space-grotesk | app and window titles | `OFL-SpaceGrotesk.txt` |
 | JetBrains Mono (Regular) | github.com/JetBrains/JetBrainsMono | slider values, sizes | `OFL-JetBrainsMono.txt` |
 
-The ASCII and Shape dithers rasterise glyphs from fonts already installed with Windows (Consolas; Segoe UI Symbol for typed shape characters) at run time; nothing derived from them is stored or shipped.
+The ASCII and Shape dithers and Devanagari Art rasterise glyphs from fonts already installed with Windows at run time: Consolas, Segoe UI Symbol (typed shape characters, and ASCII characters Consolas lacks) and Nirmala UI (Hindi letters). Nothing derived from them is stored or shipped.
 
 ## Our own assets
 

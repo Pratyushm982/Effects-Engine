@@ -8,3 +8,5 @@ numba==0.68.1
 PySide6-Essentials==6.12.1
 # Video (Phase 18): bundles a static ffmpeg program, run as a separate process (D44).
 imageio-ffmpeg==0.8.2
+# Devanagari Art (Phase 19, D51): text shaping with HarfBuzz.
+uharfbuzz==0.57.0

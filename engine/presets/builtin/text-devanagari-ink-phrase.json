@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "name": "Hindi Ink Phrase",
+ "category": "Text",
+ "tags": [
+  "devanagari",
+  "hindi",
+  "typography"
+ ],
+ "description": "A Hindi word repeated in dark ink on paper; the picture shows through its fading.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "source",
+    "effect": "tone.adjust",
+    "params": {
+     "contrast": 0.25
+    }
+   },
+   {
+    "id": "n1",
+    "effect": "dither.devanagari",
+    "params": {
+     "render": "text",
+     "phrase": "नमस्ते",
+     "background": "light",
+     "weight": "bold",
+     "dark": "#1d1a17",
+     "light": "#f4ecdc"
+    }
+   }
+  ]
+ }
+}

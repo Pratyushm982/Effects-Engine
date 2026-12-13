@@ -212,6 +212,25 @@ def _preset_checks(win: MainWindow) -> bool:
     return bool(ok)
 
 
+def _devanagari_check(win: MainWindow) -> bool:
+    """Render the Hindi presets (HarfBuzz shaping with the Nirmala UI font) and
+    check that the shaped कि puts its matra before the consonant."""
+    from engine.text import indic
+    try:
+        ok = True
+        for pid in ("text-devanagari-terminal", "text-devanagari-ink-phrase"):
+            out = engine.render(win.source[::4, ::4], engine.preset_settings(pid))
+            ok &= out.max() > 0
+        font = indic._font("regular")
+        glyphs, _ = indic._shape(font, "\u0915\u093f")
+        ok &= len(glyphs) == 2 and glyphs[0][0] != font.get_nominal_glyph(0x0915)
+    except Exception as e:  # noqa: BLE001 - reported, not raised
+        print(f"smoke: devanagari failed ({e})", file=sys.stderr)
+        return False
+    print(f"smoke: devanagari presets rendered, shaping {'ok' if ok else 'FAILED'}")
+    return bool(ok)
+
+
 def _clipboard_check(win: MainWindow, expected) -> bool:
     """Copy result (the top bar's Copy / Ctrl+Shift+C), then read the clipboard."""
     from .canvas import from_qimage
@@ -301,6 +320,8 @@ def smoke_test(image: str | None, out_path: Path | None = None) -> int:
     if not _stack_checks(win, out_path):
         return 1
     if not _preset_checks(win):
+        return 1
+    if not _devanagari_check(win):
         return 1
     if not win.wait_for_preview(120) or win.preview is None:
         print(f"smoke: preview failed ({win.last_error})", file=sys.stderr)

@@ -30,6 +30,8 @@ THIRD_PARTY = [
     ("OpenCV (opencv-python-headless)", "filters, color conversion, image files",
      "Apache-2.0 (wheel bundles FFmpeg, LGPL-2.1)", "https://opencv.org"),
     ("Pillow", "image files, glyph rendering", "MIT-CMU (HPND)", "https://python-pillow.org"),
+    ("uharfbuzz / HarfBuzz", "Hindi text shaping (Devanagari Art)",
+     "Apache-2.0; HarfBuzz: Old MIT", "https://github.com/harfbuzz/uharfbuzz"),
     ("Numba", "compiled kernels", "BSD-2-Clause", "https://numba.pydata.org"),
     ("llvmlite / LLVM", "Numba's compiler", "BSD-2-Clause; LLVM: Apache-2.0 with LLVM exception",
      "https://llvmlite.readthedocs.io"),

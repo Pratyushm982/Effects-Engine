@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "name": "Hindi Color Letters",
+ "category": "Text",
+ "tags": [
+  "devanagari",
+  "hindi",
+  "color"
+ ],
+ "description": "Hindi letters in the picture's own colors on black.",
+ "settings": {
+  "schema": 1,
+  "seed": 1,
+  "stack": [
+   {
+    "id": "n1",
+    "effect": "dither.devanagari",
+    "params": {
+     "letter_set": "full",
+     "color_mode": "color",
+     "color_limit": "bit_depth"
+    }
+   }
+  ]
+ }
+}

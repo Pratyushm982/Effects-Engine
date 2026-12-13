@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QApplication, QButtonGroup, QCheckBox, QColorDial
                                QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMenu, QMessageBox, QPushButton,
                                QSizePolicy, QSlider, QSpinBox, QStyle, QStyleOptionSlider,
-                               QToolButton, QVBoxLayout, QWidget)
+                               QToolButton, QVBoxLayout, QWidget, QWidgetAction)
 
 import engine
 
@@ -545,9 +545,45 @@ class TextWidget(ParamWidget):
         fl.setContentsMargins(0, 0, 0, 0)
         fl.setSpacing(4)
         fl.addWidget(self.edit, 1)
+        if spec.get("picker"):
+            f = self.edit.font()                 # the theme font lacks Indic letters
+            f.setFamilies([f.family(), PICKER_FONT])
+            self.edit.setFont(f)
+            self.edit.setStyleSheet(f"font-family: '{f.family()}', '{PICKER_FONT}';")
+            fl.addWidget(self._picker_button(spec["picker"]))
         lay.addLayout(_row(spec, self.field))
         self._value = ""
         self.set_value(spec["default"])
+
+    # -- character picker (param spec "picker": [[group label, [chars]], ...]) --
+    def _picker_button(self, groups) -> QToolButton:
+        first = next((c for _, items in groups for c in items if c.strip()), "…")
+        btn = QToolButton()
+        btn.setObjectName("smallButton")
+        btn.setText(first)
+        btn.setStyleSheet(f"QToolButton {{ font-family: '{PICKER_FONT}'; font-size: 13px;"
+                          " padding: 2px 10px; }"
+                          " QToolButton::menu-indicator { image: none; width: 0; }")
+        btn.setToolTip("Pick characters")
+        btn.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(btn)
+        act = QWidgetAction(menu)
+        self.grid = _CharGrid(groups, self._insert, self._backspace,
+                              lambda: (self.edit.text(), self.edit.cursorPosition()))
+        act.setDefaultWidget(self.grid)
+        menu.addAction(act)
+        menu.aboutToShow.connect(self.grid.refresh)   # the popup covers the field: echo it
+        btn.setMenu(menu)
+        self.picker = btn
+        return btn
+
+    def _insert(self, text: str):
+        self.edit.insert(text)
+        self._done()
+
+    def _backspace(self):
+        self.edit.backspace()
+        self._done()
 
     def _done(self):
         if self.edit.text() != self._value:
@@ -561,6 +597,74 @@ class TextWidget(ParamWidget):
         self._value = str(value)
         with QSignalBlocker(self.edit):
             self.edit.setText(self._value)
+
+
+PICKER_FONT = "Nirmala UI"   # Windows' font for Indic scripts (the theme fonts lack them)
+_MARKS = set("ािीुूृेैोौ्ंँः़")   # combining signs, shown on a dotted circle
+
+
+class _CharGrid(QWidget):
+    """Clickable characters in labelled groups, plus a delete key; lets a user
+    type a script they have no keyboard for. The popup sits over the text
+    field, so a line at the top shows the text being typed, with the cursor."""
+
+    COLS = 11
+    CARET = "│"
+
+    def __init__(self, groups, on_pick, on_back, get_state=None, parent=None):
+        super().__init__(parent)
+        self._get_state = get_state
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setSpacing(4)
+        self.echo = QLabel()
+        self.echo.setObjectName("pickerEcho")
+        self.echo.setWordWrap(True)
+        self.echo.setMinimumHeight(40)
+        self.echo.setTextFormat(Qt.PlainText)
+        self.echo.setStyleSheet(f"font-family: '{PICKER_FONT}'; font-size: 18px; padding: 6px 10px;"
+                                " border: 1px solid palette(mid); border-radius: 8px;")
+        self.echo.setVisible(get_state is not None)
+        lay.addWidget(self.echo)
+
+        def pick(c):
+            on_pick(c)
+            self.refresh()
+
+        def delete():
+            on_back()
+            self.refresh()
+        for label, items in groups:
+            head = QLabel(label)
+            head.setObjectName("paramName")
+            lay.addWidget(head)
+            grid = QGridLayout()
+            grid.setSpacing(2)
+            for i, ch in enumerate(items):
+                b = QToolButton()
+                b.setObjectName("smallButton")
+                b.setStyleSheet(f"font-family: '{PICKER_FONT}'; font-size: 16px; padding: 0;"
+                                " border-radius: 8px;")
+                b.setFixedSize(34, 34)
+                b.setText("␣" if ch == " " else ("◌" + ch if ch in _MARKS else ch))
+                b.setToolTip("space" if ch == " " else ch)
+                b.clicked.connect(lambda _=False, c=ch: pick(c))
+                grid.addWidget(b, i // self.COLS, i % self.COLS)
+            lay.addLayout(grid)
+        back = QToolButton()
+        back.setObjectName("smallButton")
+        back.setText("⌫ Delete")
+        back.setToolTip("Delete the character before the cursor")
+        back.clicked.connect(lambda: delete())
+        lay.addWidget(back, 0, Qt.AlignRight)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Show the field's text with a caret where the next letter goes."""
+        if self._get_state is None:
+            return
+        text, pos = self._get_state()
+        self.echo.setText(text[:pos] + self.CARET + text[pos:])
 
 
 @register("text:file")

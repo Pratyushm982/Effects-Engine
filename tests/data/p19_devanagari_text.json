@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "seed": 1,
+ "stack": [
+  {"id": "n1", "effect": "dither.devanagari",
+   "params": {"render": "text", "phrase": "\u0938\u0924\u094d\u092f\u092e\u0947\u0935 \u091c\u092f\u0924\u0947",
+              "background": "light", "size": 2}}
+ ]
+}

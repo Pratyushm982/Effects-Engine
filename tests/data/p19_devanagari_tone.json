@@ -1,0 +1,8 @@
+{
+ "schema": 1,
+ "seed": 1,
+ "stack": [
+  {"id": "n1", "effect": "dither.devanagari",
+   "params": {"render": "tone", "letter_set": "consonants", "size": 2}}
+ ]
+}

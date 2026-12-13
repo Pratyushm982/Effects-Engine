@@ -4,7 +4,7 @@
 
 Turn photos into dithered, printed, glitched or glowing pictures on Windows, with a live preview and full-resolution export.
 
-[![Release](https://img.shields.io/badge/release-v1.0.0-c6e86b)](https://github.com/Pratyushm982/photo-edit/releases)
+[![Release](https://img.shields.io/github/v/release/Pratyushm982/photo-edit?color=c6e86b)](https://github.com/Pratyushm982/photo-edit/releases)
 [![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&logoColor=white)](#-download-and-install)
 [![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
@@ -25,7 +25,7 @@ Turn photos into dithered, printed, glitched or glowing pictures on Windows, wit
 
 ## What it is
 
-Effects Engine is a desktop app for making images look like something else: newspaper halftone, a 1-bit dither, a riso print, an old CRT, a glitched VHS frame, ASCII text. You open a picture, stack effects on it like layers, tune each one with sliders while the preview updates, and save the result at full size.
+Effects Engine is a desktop app for making images look like something else: newspaper halftone, a 1-bit dither, a riso print, an old CRT, a glitched VHS frame, ASCII or Hindi text. You open a picture, stack effects on it like layers, tune each one with sliders while the preview updates, and save the result at full size.
 
 It runs entirely on your computer. Nothing is uploaded. Besides still images it also handles animated GIFs, image sequences and video, and it can animate a still picture.
 
@@ -61,13 +61,19 @@ Get the app from the **[Releases page](https://github.com/Pratyushm982/photo-edi
 
 <img src="docs/images/themes.png" width="70%" alt="Appearance window with seven themes">
 
+### Hindi text art: Devanagari Art (हिंदी)
+
+Redraw a picture with real, properly formed Hindi letters: by tone with a letter set (consonants, vowels, barakhadi, conjuncts), or as a phrase such as सत्यमेव जयते repeated across the picture. The **अ** button gives you a letter grid, so no Hindi keyboard is needed.
+
+<img src="docs/images/devanagari-art.png" width="100%" alt="Devanagari Art: the moon in green Hindi letters, with close-ups of the letters and of a repeated phrase in ink">
+
 Every button, slider and shortcut is explained in the **[user guide](docs/USER_GUIDE.md)**.
 
 ## ✨ What it can do
 
 | Area | What's included |
 |---|---|
-| **Dithering** (63 methods) | Error diffusion (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Ostromoukhov and more), noise and space-filling (blue noise, Riemersma, dot diffusion, Direct Binary Search), ordered and threshold (Bayer, clustered dot), patterns, halftone (AM, CMYK, riso, shape dither), lines and modulation, drawing, ASCII, glitch dithers |
+| **Dithering** (64 methods) | Error diffusion (Floyd–Steinberg, Atkinson, Jarvis–Judice–Ninke, Stucki, Ostromoukhov and more), noise and space-filling (blue noise, Riemersma, dot diffusion, Direct Binary Search), ordered and threshold (Bayer, clustered dot), patterns, halftone (AM, CMYK, riso, shape dither), lines and modulation, drawing, ASCII and Hindi (Devanagari) text art, glitch dithers |
 | **Color** | Ink and paper, palettes taken from the picture, from another image, from a gradient or from the built-in library; color ranges you can drag; gradient maps |
 | **Effects** (22) | Glow and bloom, chromatic aberration, CRT, VHS, pixel sort, grain, blur, edges, bevel, vignette, pixelate and more |
 | **Layers** | An ordered stack with 14 blend modes, per-layer strength, show/hide, undo/redo, and stack files you can save and reopen |
@@ -186,9 +192,10 @@ The code is our own, but several methods come from published research and open d
 - **Direct Binary Search**: M. Analoui and J. Allebach. **Dot diffusion**: D. Knuth. **Riemersma dithering** along a Hilbert curve.
 - **Color**: the [Oklab](https://bottosson.github.io/posts/oklab/) color space by Björn Ottosson for perceptual color matching; median cut, k-means and Xiaolin Wu's quantizer for extracting palettes.
 - **Fonts** (SIL Open Font License): [Inter](https://github.com/rsms/inter), [Space Grotesk](https://github.com/floriankarsten/space-grotesk) and [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono).
+- **Hindi text shaping**: [HarfBuzz](https://harfbuzz.github.io/) through [uharfbuzz](https://github.com/harfbuzz/uharfbuzz), so matras and joined letters in Devanagari Art come out right.
 - **Sample picture**: the full-moon photo used in previews and tests is from [Unsplash](https://unsplash.com/photos/full-moon-photography-uIf6H1or1nE) (Unsplash License).
 
-The libraries the app runs on (Python, Qt/PySide6, NumPy, OpenCV, Numba, Pillow, FFmpeg) and their licences are listed in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
+The libraries the app runs on (Python, Qt/PySide6, NumPy, OpenCV, Numba, Pillow, HarfBuzz, FFmpeg) and their licences are listed in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).
 
 ## 📄 Licence
 

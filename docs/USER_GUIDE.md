@@ -58,6 +58,24 @@ Dither methods are grouped as **Error diffusion**, **Noise & space-filling**, **
 - **Custom shapes**: three slots, *Custom 1–3*, usable anywhere a shape is picked. Type up to 4 letters or symbols (♥ ★ ✿ ♪ …), or click **…** to pick an image (PNG/JPG/WebP). A picture with transparency uses its opaque part; one without uses its dark part (*Invert images* flips that).
 - *Cell size*, *Layout* (grid or offset rows), *Orientation* (fixed angle, random, or following the picture's edges), *Position jitter* and *Size jitter* set how the shapes are laid out. *Edges*: Crisp keeps only the chosen colors (SVG export works); Smooth anti-aliases them.
 
+## Devanagari Art (Hindi)
+
+**Devanagari Art** (*ASCII / text* family) redraws the picture with properly formed Hindi letters and syllables: matras sit where they belong (कि, की, कु), and joined letters such as क्ष, त्र, ज्ञ and स्ते stay whole. It uses the Nirmala UI font that comes with Windows 10 and 11.
+
+- **Tone**: denser letters where the picture needs more ink. Pick a *Letter set*: Consonants, Vowels, Barakhadi (one consonant with every matra: क का कि की…; choose it under *Base letter*), Conjuncts, Numerals, Full, or Custom (type your own letters).
+  - *Spacing*: Even gives every letter an equal share of the tones (best for Hindi, where many letters carry similar ink); By ink follows each letter's real ink.
+  - *Light fillers* add sparse marks (ं ॰ ।) for the lightest tones.
+- **Text**: a word or phrase (*Phrase*, e.g. नमस्ते or सत्यमेव जयते) repeated across the picture in reading order.
+  - *Fade by tone* makes the letters fainter where the picture needs little ink.
+  - *Hide light areas* removes them there altogether.
+  - *Keep word spaces* keeps the gaps between words.
+- *Join headlines* carries the top line (शिरोरेखा) on through neighbouring letters, so rows read like real Hindi text.
+- *Font weight* (Regular, Light, Bold), *Cell width*, *Character size*, *Background*, *Character fill*, *Cell style* and the **Color** settings work as in ASCII Art.
+- **No Hindi keyboard needed**: the **अ** button next to *Phrase* and *Letters* opens a grid of vowels, consonants, matras, signs, numerals and conjuncts. Click to insert at the cursor; *⌫ Delete* removes the character before it. Typing with a Hindi keyboard works too.
+- Presets: *Hindi Terminal*, *Hindi Ink Phrase*, *Hindi Color Letters* (category Text).
+
+ASCII Art's own *Characters* field draws single characters only, so a Hindi letter there is drawn on its own, without joining. Use Devanagari Art for Hindi words.
+
 ## Export
 
 **Export** (Ctrl+S) renders the full-resolution image. Formats: PNG, JPG, WebP, BMP, TIFF, and SVG for flat-color results (dithers with a palette). **Export options** (the sliders icon) sets quality, PNG bit depth, DPI (Not set, 72 … 600), an integer upscale (×1–×8, keeps dots crisp) and a transparent background; **Done** keeps them.

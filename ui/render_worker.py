@@ -27,6 +27,8 @@ def preview_scale(shape, long_edge: int = PREVIEW_LONG_EDGE) -> float:
 
 DRAFT_FACTOR = 0.5
 DRAFT_MIN_LONG_EDGE = 480
+DRAFT_IF_SLOWER_S = 0.3    # drafts only when a full preview takes at least this long
+DRAG_PIXELS = 3            # the mouse must move this far with the button held to be a drag
 
 
 def draft_scale(shape, scale: float) -> float:

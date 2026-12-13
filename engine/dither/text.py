@@ -40,19 +40,42 @@ def _font(name: str, size: int):
         return ImageFont.load_default()
 
 
+FALLBACK_FONTS = ("seguisym.ttf", "Nirmala.ttc")   # symbols, then Indic scripts
+_UNASSIGNED = "͸"   # no font has it, so it draws as the font's missing-glyph box
+
+
+def _draw(c: str, font, cw: int, ch: int) -> np.ndarray:
+    im = Image.new("L", (cw * 2, ch * 2), 0)
+    d = ImageDraw.Draw(im)
+    box = d.textbbox((0, 0), c, font=font)
+    gw, gh = box[2] - box[0], box[3] - box[1]
+    d.text(((cw * 2 - gw) / 2 - box[0], (ch * 2 - gh) / 2 - box[1]), c, font=font, fill=255)
+    a = np.asarray(im, np.float32) / 255.0
+    return a[ch // 2: ch // 2 + ch, cw // 2: cw // 2 + cw]
+
+
 @lru_cache(maxsize=32)
 def glyph_masks(chars: str, cw: int, ch: int) -> np.ndarray:
-    """(N, ch, cw) float32 coverage masks of `chars` in a monospace font."""
-    font = _font("consola.ttf", max(4, int(ch * 0.95)))
+    """(N, ch, cw) float32 coverage masks of `chars` in a monospace font.
+    A character Consolas lacks (it would draw as the missing-glyph box, the
+    same for every such character) comes from Segoe UI Symbol or Nirmala UI.
+    Single characters are not shaped: Hindi syllables belong in Devanagari Art."""
+    size = max(4, int(ch * 0.95))
+    font = _font("consola.ttf", size)
+    box = _draw(_UNASSIGNED, font, cw, ch)
     out = np.zeros((len(chars), ch, cw), np.float32)
     for i, c in enumerate(chars):
-        im = Image.new("L", (cw * 2, ch * 2), 0)
-        d = ImageDraw.Draw(im)
-        box = d.textbbox((0, 0), c, font=font)
-        gw, gh = box[2] - box[0], box[3] - box[1]
-        d.text(((cw * 2 - gw) / 2 - box[0], (ch * 2 - gh) / 2 - box[1]), c, font=font, fill=255)
-        a = np.asarray(im, np.float32) / 255.0
-        out[i] = a[ch // 2: ch // 2 + ch, cw // 2: cw // 2 + cw]
+        out[i] = _draw(c, font, cw, ch)
+        if c.strip() and np.array_equal(out[i], box):
+            for name in FALLBACK_FONTS:
+                try:
+                    alt = ImageFont.truetype(name, size)
+                except OSError:
+                    continue
+                m = _draw(c, alt, cw, ch)
+                if not np.array_equal(m, _draw(_UNASSIGNED, alt, cw, ch)):
+                    out[i] = m
+                    break
     return out
 
 
@@ -109,7 +132,7 @@ class AsciiArt:
         Choice("charset", list(CHARSETS), "classic", label="Character set",
                labels=CHARSET_LABELS, show_if={"render": ["tone"]}),
         Text("custom_chars", " .oO@", label="Characters", show_if={"charset": ["custom"]},
-             help="Light to dark."),
+             help="Light to dark. For Hindi words and syllables use Devanagari Art."),
         Choice("background", ["light", "dark"], "dark", label="Background",
                labels={"light": "Light", "dark": "Dark"}),
         pct("edges", 0, "Edge detection", show_if={"render": ["tone"]},

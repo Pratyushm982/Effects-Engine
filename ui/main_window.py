@@ -23,7 +23,8 @@ from .export_dialog import (ExportDialog, ExportOptionsDialog, ExportWorker,
                             choose_export_path)
 from .layers_panel import LayersPanel
 from .playback import Playback
-from .render_worker import PreviewRenderer, draft_scale, preview_scale
+from .render_worker import (DRAFT_IF_SLOWER_S, DRAG_PIXELS, PreviewRenderer, draft_scale,
+                            preview_scale)
 from .stack_model import StackModel
 from .top_bar import TopBar
 
@@ -95,6 +96,9 @@ class MainWindow(QMainWindow):
         self._refine = QTimer(self)          # full preview once a drag ends
         self._refine.setInterval(60)
         self._refine.timeout.connect(self._check_refine)
+        self._press_pos = None               # where the left button went down
+        self._dragged = False                # it has moved since (a real drag)
+        self._full_seconds = 0.0             # how long the last full preview took
         self.renderer.ready.connect(self._on_preview)
         self.renderer.error.connect(lambda m: (self.toolbar.set_busy(False),
                                                self.show_error("Render failed", m)))
@@ -252,6 +256,12 @@ class MainWindow(QMainWindow):
 
     def eventFilter(self, obj, ev):
         t = ev.type()
+        if t == QEvent.MouseButtonPress and ev.button() == Qt.LeftButton:
+            self._press_pos, self._dragged = ev.globalPosition(), False
+        elif t == QEvent.MouseMove and self._press_pos is not None and not self._dragged \
+                and ev.buttons() & Qt.LeftButton:
+            d = ev.globalPosition() - self._press_pos
+            self._dragged = abs(d.x()) + abs(d.y()) > DRAG_PIXELS
         if t in (QEvent.KeyPress, QEvent.KeyRelease) and ev.key() == Qt.Key_Backslash \
                 and not ev.isAutoRepeat() and self.isActiveWindow() \
                 and not isinstance(QApplication.focusWidget(), _TEXT_INPUTS):
@@ -559,13 +569,16 @@ class MainWindow(QMainWindow):
         return preview_scale(self.source.shape) if self.source is not None else 1.0
 
     def schedule_render(self, immediate: bool = False) -> None:
-        """Ask for a preview. While a mouse button is held (a slider or swatch
-        drag) a quicker half-size draft is rendered; the full preview follows as
-        soon as the button is released."""
+        """Ask for a preview. During a real drag (the button held and the mouse
+        moved) of a slow look, a quicker half-size draft is rendered; the full
+        preview follows as soon as the button is released. A click (such as
+        jumping a slider) and fast looks always get the full preview, so the
+        picture never flashes a different draft first."""
         if self.source is None:
             return
         scale = self.preview_scale()
-        if not immediate and QApplication.mouseButtons() & Qt.LeftButton:
+        if not immediate and QApplication.mouseButtons() & Qt.LeftButton \
+                and self._dragged and self._full_seconds >= DRAFT_IF_SLOWER_S:
             scale = draft_scale(self.source.shape, scale)
             self._refine.start()
         self.state_label.setText("Rendering…")
@@ -593,6 +606,8 @@ class MainWindow(QMainWindow):
         if self.renderer.pending() == 0:
             self.toolbar.set_busy(False)
         draft = scale < self.preview_scale() - 1e-9
+        if not draft:
+            self._full_seconds = seconds
         kind = "Quick preview" if draft else "Preview"
         self.state_label.setText(
             f"{kind} at {scale * 100:.0f}% size · {seconds:.2f} s"

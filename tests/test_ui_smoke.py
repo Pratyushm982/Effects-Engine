@@ -179,6 +179,44 @@ def test_jump_slider_moves_to_the_click(app):
     assert 65 <= s.value() <= 85
 
 
+def test_click_never_renders_a_draft(window, small_image, monkeypatch):
+    """Jumping a slider by clicking its bar (button held, no movement) renders
+    the full preview at once; a draft is only for a real drag of a slow look."""
+    from PySide6.QtWidgets import QApplication as QA
+    assert window.open_image(small_image)
+    scales = []
+    monkeypatch.setattr(window.renderer, "request",
+                        lambda src, st, scale, immediate=False: scales.append(scale))
+    monkeypatch.setattr(QA, "mouseButtons", staticmethod(lambda: Qt.LeftButton))
+    full = window.preview_scale()
+    window._dragged, window._full_seconds = False, 5.0        # a click on a slow look
+    window.schedule_render()
+    window._dragged, window._full_seconds = True, 0.05        # a drag on a fast look
+    window.schedule_render()
+    window._dragged, window._full_seconds = True, 5.0         # a drag on a slow look
+    window.schedule_render()
+    assert scales[0] == scales[1] == full
+    assert scales[2] == pytest.approx(draft_scale(window.source.shape, full))
+    window._refine.stop()
+
+
+def test_press_and_move_marks_a_drag(window, app):
+    from PySide6.QtGui import QMouseEvent as ME
+    from PySide6.QtCore import QPointF as P
+
+    def ev(kind, x, buttons):
+        return ME(kind, P(x, 5), P(x, 5), Qt.LeftButton, buttons, Qt.NoModifier)
+
+    window.eventFilter(window, ev(QEvent.MouseButtonPress, 10, Qt.LeftButton))
+    assert window._dragged is False
+    window.eventFilter(window, ev(QEvent.MouseMove, 11, Qt.LeftButton))
+    assert window._dragged is False                     # a 1 px wobble is still a click
+    window.eventFilter(window, ev(QEvent.MouseMove, 20, Qt.LeftButton))
+    assert window._dragged is True
+    window.eventFilter(window, ev(QEvent.MouseButtonPress, 30, Qt.LeftButton))
+    assert window._dragged is False                     # a new press starts over
+
+
 def test_draft_scale():
     assert draft_scale((2000, 3000), 0.5) == pytest.approx(0.25)
     assert draft_scale((400, 600), 1.0) == pytest.approx(0.8)    # never below 480 px

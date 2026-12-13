@@ -1,0 +1,16 @@
+HarfBuzz (text shaping library)
+===============================
+
+Effects Engine uses HarfBuzz 15.0.0 through the uharfbuzz 0.57.0 Python package
+(licensed under the Apache License 2.0, copied in this folder as the uharfbuzz
+LICENSE). The uharfbuzz wheel contains HarfBuzz compiled into
+_internal\uharfbuzz\_harfbuzz.pyd.
+
+HarfBuzz is free software under the "Old MIT" licence. Its copyright holders
+and full licence text are in HARFBUZZ-COPYING.txt in this folder, a copy of the
+file COPYING of the HarfBuzz 15.0.0 sources:
+
+    https://github.com/harfbuzz/harfbuzz/blob/15.0.0/COPYING
+
+Source code: https://github.com/harfbuzz/harfbuzz (HarfBuzz)
+             https://github.com/harfbuzz/uharfbuzz (uharfbuzz)
