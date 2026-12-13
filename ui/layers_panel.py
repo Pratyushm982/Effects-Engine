@@ -13,7 +13,7 @@ UI code.
 """
 from __future__ import annotations
 
-from PySide6.QtCore import QMimeData, QPoint, QRectF, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QMimeData, QPoint, QRectF, QSignalBlocker, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QDrag, QFont, QFontMetrics, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (QAbstractButton, QApplication, QFrame, QGraphicsOpacityEffect, QGridLayout,
                                QHBoxLayout,
@@ -523,8 +523,9 @@ class LayerCard(_CardBase):
             return
         row = QHBoxLayout()
         row.setSpacing(4)
-        self.picker = MethodCombo(self.lp.methods())
-        self.picker.setToolTip("The effect this layer uses")
+        self.picker = MethodCombo(self.lp.methods(), show_name=False)
+        self.picker.setToolTip("Family of this layer's effect (named on the tab above). "
+                               "Click to pick another effect")
         self.picker.setCurrentIndex(self.picker.index_of(self.effect))
         self.picker.currentIndexChanged.connect(self._picked)
         row.addWidget(self.picker, 1)
@@ -656,6 +657,7 @@ class LayersPanel(QFrame):
         import random
         self._shuffle_seed = random.randrange(1 << 20)   # different rolls each session
         self.thumbnail = None
+        self._follow = None
         self._thumb_scale = 1.0
         self.moving_provider = lambda: set()
         outer = QVBoxLayout(self)
@@ -696,12 +698,6 @@ class LayersPanel(QFrame):
         self.count.setObjectName("countBadge")
         head.addWidget(self.count)
         head.addStretch(1)
-        self.add_button = QToolButton()
-        self.add_button.setObjectName("addEffect")
-        self.add_button.setText("+ Add")
-        self.add_button.setToolTip("Add an effect as the last layer (applied after the others)")
-        self.add_button.clicked.connect(self.add_requested)
-        head.addWidget(self.add_button)
         lay.addLayout(head)
         self.help = QLabel("Applied top to bottom · drag ⠿ to reorder · click a name to open/close")
         self.help.setObjectName("helpText")
@@ -720,7 +716,7 @@ class LayersPanel(QFrame):
         self.scroll.setWidget(page)
         outer.addWidget(self.scroll)
         model.changed.connect(self._changed)
-        model.active_changed.connect(lambda _n: self._show_active())
+        model.active_changed.connect(lambda _n: (self._show_active(), self._update_tiles()))
         theme.manager.changed.connect(lambda _t: self.rebuild())
         self.rebuild()
 
@@ -741,6 +737,7 @@ class LayersPanel(QFrame):
         preview the colors an Image source extracts."""
         self.thumbnail = thumb
         self._thumb_scale = scale
+        self._update_tiles()
         for c in self.cards:
             if c.color_preview is not None:
                 c.color_preview._thumb = None
@@ -842,8 +839,27 @@ class LayersPanel(QFrame):
                 card.set_open(True)
         self.count.setText(str(len(layers)))
         self.empty.setVisible(not layers)
+        self.help.setVisible(len(layers) >= 2)      # reordering means something from two
         self._show_active()
+        self._update_tiles()
         bar.setValue(pos)
+
+    def _update_tiles(self) -> None:
+        """Randomize and Variations work on the active layer of an open picture:
+        greyed out (with the reason in the tooltip) until both exist."""
+        if not hasattr(self, "random_tile"):
+            return
+        ready = getattr(self, "thumbnail", None) is not None and \
+            self.model.active_node() is not None
+        why = "Open an image first" if getattr(self, "thumbnail", None) is None else \
+            "Add an effect first"
+        for tile, tip in ((self.random_tile, "Shuffle the active layer: its settings, its "
+                           "colors or its method"),
+                          (self.variations_tile, "Four random takes on the active layer to "
+                           "pick from")):
+            tile.setEnabled(ready)
+            tile.setToolTip(tip if ready else f"{why}: {tip[0].lower()}{tip[1:]}")
+            tile.update()
 
     def _show_active(self) -> None:
         for c in self.cards:
@@ -864,4 +880,31 @@ class LayersPanel(QFrame):
     def open_card(self, node_id: str) -> None:
         c = self.card(node_id)
         if c is not None:
-            self.scroll.ensureWidgetVisible(c, 0, 40)
+            # after the rebuilt list has its new geometry (or the scroll lands short):
+            # bring the card's tab to the top of the column
+            # Cards fill in their bodies a moment later, which moves the new card down:
+            # keep following it while the column's height settles.
+            self._follow = c
+            bar = self.scroll.verticalScrollBar()
+            if not getattr(self, "_follow_hooked", False):
+                bar.rangeChanged.connect(lambda _a, _b: self._follow and
+                                         self._scroll_to(self._follow))
+                self._follow_hooked = True
+            QTimer.singleShot(0, lambda c=c: self._scroll_to(c))
+            QTimer.singleShot(400, lambda c=c: setattr(self, "_follow", None)
+                              if self._follow is c else None)
+
+    def _scroll_to(self, card) -> None:
+        try:
+            if not card.isVisible():
+                return
+        except RuntimeError:                 # the card was rebuilt away meanwhile
+            self._follow = None
+            return
+        page = self.scroll.widget()
+        page.layout().activate()
+        top = card.mapTo(self.scroll.viewport(), QPoint(0, 0)).y()
+        if 0 <= top <= self.scroll.viewport().height() - 120:
+            return                           # its tab and header are already in view
+        y = card.mapTo(page, QPoint(0, 0)).y()
+        self.scroll.verticalScrollBar().setValue(max(0, y - 8))

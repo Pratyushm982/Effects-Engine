@@ -10,9 +10,9 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QThread, Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-                               QFormLayout, QLabel, QProgressDialog, QSpinBox, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout,
+                               QHBoxLayout, QLabel, QProgressDialog, QPushButton, QSpinBox,
+                               QVBoxLayout, QWidget)
 
 import engine
 from engine.io.image_io import EXPORT_FORMATS
@@ -89,6 +89,76 @@ class ExportDialog(QProgressDialog):
         worker.finished.connect(self.close)
 
 
+class IntChoice(QComboBox):
+    """A dropdown of whole numbers with value()/setValue(), for settings with a few
+    sensible values (a value not in the list is added, so nothing is lost)."""
+
+    def __init__(self, choices: list[tuple[int, str]], parent=None):
+        super().__init__(parent)
+        for v, label in choices:
+            self.addItem(label, v)
+
+    def value(self) -> int:
+        return int(self.currentData())
+
+    def setValue(self, v: int) -> None:
+        i = self.findData(int(v))
+        if i < 0:
+            self.addItem(str(int(v)), int(v))
+            i = self.count() - 1
+        self.setCurrentIndex(i)
+
+
+def dialog_header(lay: QVBoxLayout, title: str, note: str) -> None:
+    """The title and one-line explanation every E² dialog opens with."""
+    lay.setContentsMargins(24, 20, 24, 20)
+    lay.setSpacing(12)
+    t = QLabel(title)
+    t.setObjectName("dialogTitle")
+    lay.addWidget(t)
+    n = QLabel(note)
+    n.setObjectName("helpText")
+    n.setWordWrap(True)
+    lay.addWidget(n)
+
+
+def form_layout() -> QFormLayout:
+    """A form whose labels line up with the middle of their fields."""
+    form = QFormLayout()
+    form.setLabelAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+    form.setFormAlignment(Qt.AlignLeft | Qt.AlignTop)
+    form.setHorizontalSpacing(16)
+    form.setVerticalSpacing(10)
+    return form
+
+
+def align_labels(form: QFormLayout) -> None:
+    """Centre each label on its field (QFormLayout puts labels at the top of a
+    row, which looks a few pixels high next to 34 px fields)."""
+    for i in range(form.rowCount()):
+        label = form.itemAt(i, QFormLayout.LabelRole)
+        field = form.itemAt(i, QFormLayout.FieldRole)
+        if label is None or field is None or label.widget() is None:
+            continue
+        w = label.widget()
+        h = field.widget().sizeHint().height() if field.widget() else field.sizeHint().height()
+        w.setMinimumHeight(h)
+        w.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+
+
+def footer_buttons(lay: QVBoxLayout, buttons: list[QPushButton], left=()) -> QHBoxLayout:
+    """Buttons at the bottom right in the app's order: secondary ones first, the
+    main action last (styled primaryButton by the caller); `left` go bottom left."""
+    row = QHBoxLayout()
+    for b in left:
+        row.addWidget(b)
+    row.addStretch(1)
+    for b in buttons:
+        row.addWidget(b)
+    lay.addLayout(row)
+    return row
+
+
 class ExportOptionsDialog(QDialog):
     """Options for the chosen export format (only the ones that apply show)."""
 
@@ -97,7 +167,10 @@ class ExportOptionsDialog(QDialog):
         self.setWindowTitle("Export options")
         o = engine.ExportOptions.from_dict(options.to_dict())
         lay = QVBoxLayout(self)
-        form = QFormLayout()
+        dialog_header(lay, "Export options",
+                      "Used by Export, Copy and Batch export. Only the options for the "
+                      "chosen format are shown.")
+        form = form_layout()
         lay.addLayout(form)
         self.form = form
         self.format = QComboBox()
@@ -129,15 +202,13 @@ class ExportOptionsDialog(QDialog):
         self.compress.setValue(o.compress_level)
         self.compress.setToolTip("0 = fastest, 9 = smallest file (the pixels are the same)")
         form.addRow("Compression", self.compress)
-        self.dpi = QSpinBox()
-        self.dpi.setRange(0, 10000)
-        self.dpi.setSpecialValueText("None")
+        self.dpi = IntChoice([(0, "Not set"), (72, "72"), (96, "96"), (150, "150"),
+                              (300, "300 (print)"), (600, "600")])
         self.dpi.setValue(o.dpi)
         self.dpi.setToolTip("Print resolution stored in the file (pixels are not changed)")
         form.addRow("DPI", self.dpi)
-        self.upscale = QSpinBox()
-        self.upscale.setRange(1, 8)
-        self.upscale.setPrefix("×")
+        self.upscale = IntChoice([(1, "×1 (original size)")]
+                                 + [(n, f"×{n}") for n in range(2, 9)])
         self.upscale.setValue(o.upscale)
         self.upscale.setToolTip("Enlarge with hard pixel edges (nearest neighbour)")
         form.addRow("Upscale", self.upscale)
@@ -158,10 +229,16 @@ class ExportOptionsDialog(QDialog):
         note.setWordWrap(True)
         self.svg_note = note
         lay.addWidget(note)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        lay.addWidget(buttons)
+        align_labels(form)
+        lay.addStretch(1)
+        cancel = QPushButton("Cancel")
+        cancel.clicked.connect(self.reject)
+        done = QPushButton("Done")
+        done.setObjectName("primaryButton")
+        done.setDefault(True)
+        done.clicked.connect(self.accept)
+        footer_buttons(lay, [cancel, done])
+        self.setMinimumWidth(440)
         self.format.currentIndexChanged.connect(lambda _i: self._update())
         self.lossless.toggled.connect(lambda _c: self._update())
         self._update()

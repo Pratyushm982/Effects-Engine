@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPixmap
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QPushButton, QWidget
 
 ZOOM_MIN, ZOOM_MAX, ZOOM_STEP = 0.02, 32.0, 1.25
 
@@ -40,6 +40,7 @@ class Canvas(QWidget):
     zoom_changed = Signal(float)
     compare_changed = Signal(str)          # "off" | "original" | "split"
     pixel_hovered = Signal(object)         # (x, y, (r, g, b)) in full-res pixels, or None
+    open_requested = Signal()              # the "Open image…" button of the empty canvas
 
     SPLIT_GRAB = 7                         # px either side of the divider that grab it
 
@@ -55,7 +56,13 @@ class Canvas(QWidget):
         self.fit_mode = True
         self._drag = None
         self.placeholder = "Drop an image, GIF or video here"
-        self.placeholder_hint = "or click Open (Ctrl+O), or paste one (Ctrl+V)"
+        self.placeholder_hint = "Paste works too (Ctrl+V)"
+        self.open_button = QPushButton("Open image…", self)
+        self.open_button.setObjectName("primaryButton")
+        self.open_button.setToolTip("Open an image, GIF or video (Ctrl+O)")
+        self.open_button.setCursor(Qt.PointingHandCursor)
+        self.open_button.clicked.connect(self.open_requested)
+        self.open_button.adjustSize()
         self._arr: np.ndarray | None = None        # the shown result (for the inspector)
         self._original: QPixmap | None = None
         self._orig_arr: np.ndarray | None = None
@@ -75,6 +82,7 @@ class Canvas(QWidget):
         self._arr = arr
         self._pixmap = QPixmap.fromImage(to_qimage(arr))
         self._full = tuple(full_size)
+        self.open_button.hide()
         if new_size or self.fit_mode:
             self.fit()
         self.update()
@@ -91,6 +99,8 @@ class Canvas(QWidget):
         self._full = (0, 0)
         self.set_original(None)
         self.probe = None
+        self.open_button.show()
+        self._place_open_button()
         self.update()
 
     # -- compare / inspector ----------------------------------------------------
@@ -196,8 +206,13 @@ class Canvas(QWidget):
         self.update()
 
     # -- events -------------------------------------------------------------------
+    def _place_open_button(self) -> None:
+        b = self.open_button
+        b.move((self.width() - b.width()) // 2, self.height() // 2 + 48)
+
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        self._place_open_button()
         if self.fit_mode:
             self.fit()
         elif self._image_fits():
@@ -279,10 +294,10 @@ class Canvas(QWidget):
             p.setFont(f)
             p.setPen(QColor("#d0d0d4"))
             r = self.rect()
-            p.drawText(r.adjusted(0, -30, 0, -30), Qt.AlignCenter, self.placeholder)
+            p.drawText(r.adjusted(0, -40, 0, -40), Qt.AlignCenter, self.placeholder)
             p.setFont(self.font())
             p.setPen(QColor("#8c8c92"))
-            p.drawText(r.adjusted(0, 10, 0, 10), Qt.AlignCenter, self.placeholder_hint)
+            p.drawText(r.adjusted(0, 0, 0, 0), Qt.AlignCenter, self.placeholder_hint)
             return
         w, h = self._full
         target = QRectF(self.offset.x(), self.offset.y(), w * self.zoom, h * self.zoom)

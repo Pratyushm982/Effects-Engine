@@ -1,6 +1,7 @@
 """The effect picker at the top of every layer card: a dropdown of every dither
 and effect, grouped by family, that shows the current one as "● Name  Family"
-(the family is left out when it is the same word as the name). Everything comes from the engine's registry, so a
+(the family is left out when it is the same word as the name). On a layer card,
+whose folder tab already names the effect, it shows just "● Family". Everything comes from the engine's registry, so a
 new effect or family appears here without UI changes."""
 from __future__ import annotations
 
@@ -93,10 +94,12 @@ class MethodDelegate(QStyledItemDelegate):
 
 
 class MethodCombo(QComboBox):
-    """The picker; paints its closed state as "● Name  Family"."""
+    """The picker; paints its closed state as "● Name  Family", or just "● Family"
+    with `show_name` off (a layer card, whose folder tab already names the effect)."""
 
-    def __init__(self, model: QStandardItemModel, parent=None):
+    def __init__(self, model: QStandardItemModel, parent=None, show_name: bool = True):
         super().__init__(parent)
+        self.show_name = show_name
         self.setObjectName("methodPicker")
         self.setModel(model)
         self.setItemDelegate(MethodDelegate(self))
@@ -158,10 +161,12 @@ class MethodCombo(QComboBox):
         p.setFont(f)
         p.setPen(theme.color("text"))
         name = item.data(Qt.DisplayRole)
+        if not self.show_name and cat:
+            name = cat
         fm = p.fontMetrics()
         p.drawText(QRect(x, r.top(), r.right() - x, r.height()), Qt.AlignVCenter, name)
         x += fm.horizontalAdvance(name) + 8
-        if cat and cat != name:
+        if cat and cat != name and self.show_name:
             extra = cat
             p.setFont(self.font())
             p.setPen(theme.color("muted"))

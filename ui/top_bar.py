@@ -92,17 +92,20 @@ class TopBar(QFrame):
                                        "and export as a video, GIF or PNG frames")
         self.animate_button.toggled.connect(self.animate_toggled)
         lay.addWidget(self.animate_button)
-        self.copy_button = QPushButton("Copy")
-        self.copy_button.setObjectName("flatButton")
+        self.copy_button = QPushButton("Copy")       # same outlined button as Open, Animate
         self.copy_button.setToolTip("Copy the full-resolution result to the clipboard "
                                     "(Ctrl+Shift+C)")
         self.copy_button.clicked.connect(self.copy_clicked)
         lay.addWidget(self.copy_button)
+        lay.addSpacing(10)
+        self.format_label = QLabel("Format")
+        self.format_label.setObjectName("barLabel")
+        lay.addWidget(self.format_label)
         self.format = QComboBox()
         self.format.setObjectName("formatPicker")
         for key, label in EXPORT_FORMATS.items():
             self.format.addItem(label, key)
-        self.format.setToolTip("Export format")
+        self.format.setToolTip("File format for Export and Batch export")
         self.format.setMinimumWidth(96)
         lay.addWidget(self.format)
         self.options_button = self._icon("sliders", "Export options (quality, bit depth, DPI, "

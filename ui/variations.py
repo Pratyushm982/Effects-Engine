@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QCoreApplication, QSize, Signal
+from PySide6.QtCore import QCoreApplication, QSize, Qt, Signal
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QToolButton, QVBoxLayout)
@@ -24,6 +24,39 @@ def small_copy(img: np.ndarray, edge: int = THUMB_EDGE) -> tuple[np.ndarray, flo
     small = cv2.resize(img, (max(1, round(w * f)), max(1, round(h * f))),
                        interpolation=cv2.INTER_AREA)
     return small, f
+
+
+def _fmt(p: dict, v) -> str:
+    """A parameter value as the card shows it (choice labels, units)."""
+    if p.get("type") == "choice":
+        return next((o["label"] for o in p.get("options", []) if o["value"] == v), str(v))
+    if p.get("type") == "bool":
+        return "on" if v else "off"
+    if isinstance(v, float):
+        v = round(v, 2)
+        v = int(v) if v == int(v) else v
+    return f"{v}{p.get('unit', '') if p.get('unit') == '%' else ''}"
+
+
+def describe_change(schema: dict | None, before: dict, after: dict, limit: int = 3) -> str:
+    """One short line naming what a variation changed, e.g.
+    "Grain size 1.4 · Density 22% · new colors"."""
+    if schema is None:
+        return ""
+    parts, colors = [], False
+    for p in schema.get("params", []):
+        name = p["name"]
+        if before.get(name, p.get("default")) == after.get(name, p.get("default")):
+            continue
+        if p.get("group") == "Color" or name in ("colors", "stops", "palette", "gradient"):
+            colors = True
+            continue
+        parts.append(f"{p['label']} {_fmt(p, after.get(name))}")
+    extra = len(parts) - limit
+    line = parts[:limit] + ([f"+{extra} more"] if extra > 0 else [])
+    if colors:
+        line.append("new colors")
+    return " · ".join(line) or "small changes"
 
 
 def to_pixmap(img: np.ndarray) -> QPixmap:
@@ -49,21 +82,41 @@ class VariationsDialog(QDialog):
         title = QLabel("Variations")
         title.setObjectName("dialogTitle")
         lay.addWidget(title)
-        note = QLabel("Four random takes on the current layer. Click one to use it; "
+        base = next((n for n in settings["stack"] if n["id"] == node_id), {})
+        self.base_params = base.get("params", {})
+        self.schema = next((e for e in engine.list_effects() if e["id"] == base.get("effect")),
+                           None)
+        what = f"{self.schema['label']} ({self.schema['category']})" if self.schema else \
+            "the current layer"
+        note = QLabel(f"Four random takes on {what}, the active layer. Click one to use it; "
                       "Ctrl+Z goes back.")
         note.setObjectName("helpText")
+        note.setWordWrap(True)
         lay.addWidget(note)
         self.grid = QGridLayout()
-        self.grid.setSpacing(10)
-        self.buttons = []
+        self.grid.setHorizontalSpacing(12)
+        self.grid.setVerticalSpacing(14)
+        h, w = self.small.shape[:2]            # cards take the picture's shape
+        self.buttons, self.captions = [], []
         for i in range(COUNT):
+            cell = QVBoxLayout()
+            cell.setSpacing(6)
             b = QToolButton()
             b.setObjectName("variationTile")
-            b.setIconSize(QSize(THUMB_EDGE, THUMB_EDGE))
-            b.setFixedSize(THUMB_EDGE + 12, THUMB_EDGE + 12)
+            b.setIconSize(QSize(w, h))
+            b.setFixedSize(w + 12, h + 12)
             b.clicked.connect(lambda _=False, i=i: self.adopt(i))
-            self.grid.addWidget(b, i // 2, i % 2)
+            cell.addWidget(b)
+            cap = QLabel()
+            cap.setObjectName("helpText")
+            cap.setWordWrap(True)
+            cap.setFixedWidth(w + 12)
+            cap.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+            cap.setMinimumHeight(cap.fontMetrics().lineSpacing() * 2)
+            cell.addWidget(cap)
+            self.grid.addLayout(cell, i // 2, i % 2)
             self.buttons.append(b)
+            self.captions.append(cap)
         lay.addLayout(self.grid)
         row = QHBoxLayout()
         self.mode = QComboBox()
@@ -88,7 +141,9 @@ class VariationsDialog(QDialog):
             self.seed = seed
         self.options = engine.variations(self.settings, self.node_id, COUNT, self.seed,
                                          self.mode.currentData())
-        for b, s in zip(self.buttons, self.options):
+        for b, cap, s in zip(self.buttons, self.captions, self.options):
+            node = next((n for n in s["stack"] if n["id"] == self.node_id), {})
+            cap.setText(describe_change(self.schema, self.base_params, node.get("params", {})))
             try:
                 img = engine.render(self.small, s, scale=self.scale)
                 b.setIcon(QIcon(to_pixmap(img)))
@@ -106,4 +161,4 @@ class VariationsDialog(QDialog):
             self.accept()
 
 
-__all__ = ["VariationsDialog", "small_copy", "to_pixmap"]
+__all__ = ["VariationsDialog", "describe_change", "small_copy", "to_pixmap"]

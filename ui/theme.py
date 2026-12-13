@@ -77,7 +77,7 @@ BUILTIN = {
                    "#1a1a1a #f2f2f2 #0d0d0d",
                    "#d9d9d9 #f0f0f0 #cfcfcf #bdbdbd #e3e3e3 #c7c7c7 #b0b0b0 #d4d4d4 #e8e8e8 "
                    "#a8a8a8 #dedede #f5f5f5 #bababa #c2c2c2 #a3a3a3 #cccccc #0d0d0d"),
-    "Paper": _t("#f3efe6 #fbf8f1 #ffffff #efeadf #e3ddd0 #cfc7b6 #1d1b17 #4a453c #857e70 "
+    "Paper": _t("#f3efe6 #fbf8f1 #ffffff #efeadf #e3ddd0 #cfc7b6 #1d1b17 #4a453c #6e675a "
                 "#d6d6d6 #1d1b17 #fbf8f1",
                 "#7cc48f #f2c94c #e09ad6 #a99cf0 #b6d36a #ff8a70 #74b3e8 #c9a385 #aab3bd "
                 "#ff8cc0 #f7a95a #f7dc6a #6cc9c2 #8a9cf0 #f07a72 #c39ae6 #1d1b17"),
@@ -441,6 +441,7 @@ QPushButton#primaryButton:disabled {{ background: {t['card']}; border-color: {t[
 QToolButton#primaryTool {{ background: {t['accent']}; border-color: {t['accent']};
                color: {t['onAccent']}; font-weight: 600; }}
 QToolButton#primaryTool::menu-indicator {{ image: none; width: 0; }}
+QLabel#barLabel {{ color: {t['muted']}; font-size: 12px; }}
 QPushButton#flatButton, QToolButton#flatButton {{ border: none; color: {t['text2']};
                padding: 6px 8px; }}
 QPushButton#flatButton:hover, QToolButton#flatButton:hover {{ color: {t['text']}; }}
@@ -459,8 +460,6 @@ QToolButton#removeButton, QToolButton#resetButton {{ background: transparent; bo
 QToolButton#removeButton:hover, QToolButton#resetButton:hover {{ color: {t['text']}; }}
 QToolButton#smallButton {{ padding: 4px 10px; font-size: 11px; border-radius: 11px; }}
 QToolButton#stepButton {{ padding: 2px 8px; border-radius: 8px; }}
-QToolButton#addEffect {{ border: none; color: {t['muted']}; padding: 4px 6px; }}
-QToolButton#addEffect:hover {{ color: {t['text']}; }}
 
 QPushButton#segment {{ border-radius: 14px; padding: 6px 14px; color: {t['text2']};
                border: 1px solid {t['line2']}; margin-right: 4px; }}
@@ -580,7 +579,6 @@ QPushButton#flatButton[kbfocus="true"], QToolButton#flatButton[kbfocus="true"] {
                border: 1px solid {t['accent']}; padding: 5px 7px; }}
 QToolButton#diceButton[kbfocus="true"] {{ border: 1px solid {t['accent']};
                padding: 4px 17px 4px 4px; }}
-QToolButton#addEffect[kbfocus="true"] {{ border: 1px solid {t['accent']}; padding: 3px 5px; }}
 QToolButton#removeButton[kbfocus="true"], QToolButton#resetButton[kbfocus="true"] {{
                border: 1px solid {t['accent']}; padding: 1px 3px; }}
 #cardHeader QToolButton[kbfocus="true"] {{ border: 1px solid {t['on']}; padding: 5px; }}

@@ -121,6 +121,7 @@ class MainWindow(QMainWindow):
         left = QVBoxLayout()
         left.setContentsMargins(12, 12, 12, 12)
         self.canvas = Canvas()
+        self.canvas.open_requested.connect(lambda: self.open_dialog())
         self.toolbar = CanvasToolbar(self.canvas, lambda: self.toggle_full_screen())
         self.loading = LoadingBar(self.canvas)
         left.addWidget(self.canvas, 1)

@@ -2,7 +2,7 @@
 
 Inputs (files and folders) → an output folder, with the current export
 options, the source size kept or overridden, a file name pattern, progress,
-Cancel and a log of files that failed. Runs in a worker thread.
+Stop and a log of files that failed. Runs in a worker thread.
 """
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QFileDialog, QFormLayout, QHB
 import engine
 from engine.batch import DEFAULT_PATTERN, collect_inputs, output_name
 from engine.io.image_io import EXPORT_FORMATS, LOAD_FORMATS
+
+from .export_dialog import align_labels, dialog_header, footer_buttons, form_layout
 
 SIZES = [("keep", "Keep source size"), ("long_edge", "Long edge (px)"),
          ("scale", "Scale (%)")]
@@ -55,16 +57,15 @@ class BatchDialog(QDialog):
                  parent=None):
         super().__init__(parent)
         self.setWindowTitle("Batch export")
-        self.resize(560, 520)
+        self.resize(580, 600)
         self.settings = settings
         self.options = engine.ExportOptions.from_dict(options.to_dict())
         self.start_dir = Path(start_dir) if start_dir else Path.home()
         self.worker: BatchWorker | None = None
         self.result: engine.BatchResult | None = None
         lay = QVBoxLayout(self)
-        note = QLabel("Every image goes through the current stack and export options.")
-        note.setObjectName("helpText")
-        lay.addWidget(note)
+        dialog_header(lay, "Batch export",
+                      "Every image goes through the current stack and export options.")
         self.inputs = QListWidget()
         lay.addWidget(self.inputs, 1)
         row = QHBoxLayout()
@@ -79,7 +80,7 @@ class BatchDialog(QDialog):
         self.count = QLabel()
         row.addWidget(self.count)
         lay.addLayout(row)
-        form = QFormLayout()
+        form = form_layout()
         out_row = QHBoxLayout()
         self.out_dir = QLineEdit(str(self.start_dir / "e2_batch"))
         out_row.addWidget(self.out_dir, 1)
@@ -112,6 +113,7 @@ class BatchDialog(QDialog):
         self.example = QLabel()
         self.example.setObjectName("helpText")
         form.addRow("", self.example)
+        align_labels(form)
         lay.addLayout(form)
         self.bar = QProgressBar()
         self.bar.setTextVisible(True)
@@ -121,18 +123,15 @@ class BatchDialog(QDialog):
         self.log.setMaximumHeight(110)
         self.log.setPlaceholderText("Files that fail are listed here (and in batch_log.txt).")
         lay.addWidget(self.log)
-        buttons = QHBoxLayout()
-        buttons.addStretch(1)
         self.start_button = QPushButton("Start")
         self.start_button.setObjectName("primaryButton")
         self.start_button.clicked.connect(self.start)
-        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button = QPushButton("Stop")
+        self.cancel_button.setToolTip("Stop after the current image")
         self.cancel_button.clicked.connect(self.cancel)
         self.close_button = QPushButton("Close")
         self.close_button.clicked.connect(self.reject)
-        for b in (self.start_button, self.cancel_button, self.close_button):
-            buttons.addWidget(b)
-        lay.addLayout(buttons)
+        footer_buttons(lay, [self.close_button, self.start_button], left=[self.cancel_button])
         self._size_changed()
         self._update()
 
@@ -239,7 +238,7 @@ class BatchDialog(QDialog):
         self.result = res
         for src, msg in res.errors:
             self.log.appendPlainText(f"{Path(src).name}: {msg}")
-        what = "Cancelled: " if res.cancelled else ""
+        what = "Stopped: " if res.cancelled else ""
         self.bar.setFormat(f"{what}{len(res.outputs)} written, {len(res.errors)} failed "
                            f"in {res.seconds:.1f} s")
         self._update()
