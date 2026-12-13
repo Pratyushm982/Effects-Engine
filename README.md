@@ -61,12 +61,6 @@ Get the app from the **[Releases page](https://github.com/Pratyushm982/photo-edi
 
 <img src="docs/images/themes.png" width="70%" alt="Appearance window with seven themes">
 
-### Hindi text art: Devanagari Art (हिंदी)
-
-Redraw a picture with real, properly formed Hindi letters: by tone with a letter set (consonants, vowels, barakhadi, conjuncts), or as a phrase such as सत्यमेव जयते repeated across the picture. The **अ** button gives you a letter grid, so no Hindi keyboard is needed.
-
-<img src="docs/images/devanagari-art.png" width="100%" alt="Devanagari Art: the moon in green Hindi letters, with close-ups of the letters and of a repeated phrase in ink">
-
 Every button, slider and shortcut is explained in the **[user guide](docs/USER_GUIDE.md)**.
 
 ## ✨ What it can do
